@@ -1,0 +1,42 @@
+# Copia este archivo a config.yaml (que no se sube a git) y edítalo.
+
+servidor:
+  puerto: 8765
+  # Dónde escucha el servidor. Una red (CIDR) toma la IP que la PC tenga en ella, así no importa
+  # que la IP del anclaje USB cambie al reconectar. 127.0.0.1 sirve para probar en la misma PC.
+  # Nunca pongas 0.0.0.0 salvo que sepas lo que haces: expone el panel en todas las redes.
+  interfaces: ["192.168.42.0/24", "127.0.0.1"]
+  # Genera uno con:  python -c "import secrets; print(secrets.token_hex(12))"
+  token: "CAMBIAR-por-algo-largo"
+  # IPs (o redes) que pueden conectarse. Lista vacía = cualquiera (no recomendado).
+  ips_permitidas: ["192.168.42.129", "127.0.0.1"]
+
+terminal:
+  habilitada: true
+  shell: "powershell.exe"
+
+audio:
+  herramienta_salida: "svcl"       # svcl | powershell
+  ruta_svcl: "C:/herramientas/svcl.exe"
+
+lanzadores:
+  - id: vscode_proyecto
+    nombre: "VS Code · Proyecto"
+    comando: ["code", "C:/Users/usuario/proyectos/mi-proyecto"]
+  - id: jupyter
+    nombre: "Jupyter"
+    comando: ["jupyter", "lab", "--notebook-dir=C:/Users/usuario/escuela"]
+
+comandos_guardados: []
+repos_git: []
+snippets:
+  - nombre: "Nombre completo"
+    texto: "Tu Nombre Completo"
+
+clima:
+  latitud: 19.35
+  longitud: -99.16
+
+pantalla_descanso:
+  minutos: 5
+  cielo_estrellado: true

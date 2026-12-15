@@ -1,0 +1,276 @@
+"""App FastAPI del panel: estáticos, /ping, /ws con token y arranque del servidor."""
+
+from __future__ import annotations
+
+import argparse
+import asyncio
+import json
+import logging
+import sys
+from pathlib import Path
+
+import uvicorn
+from fastapi import FastAPI, WebSocket, WebSocketDisconnect
+from starlette.responses import Response
+from starlette.staticfiles import StaticFiles
+from starlette.types import Scope
+
+from servidor import VERSION
+from servidor.config import Config, ErrorConfig, cargar_config
+from servidor.despachador import AccionDesconocida, Centro, Conexion, Despachador
+from servidor.red import abrir_sockets, ips_locales, resolver_interfaces
+from servidor.seguridad import FiltroIPs, ListaIPs, token_valido
+from servidor.servicios import Nucleo, cargar_servicios
+from servidor.servicios.conexion import hora_ms, zona_minutos
+
+log = logging.getLogger("servidor")
+
+RAIZ = Path(__file__).resolve().parent.parent
+CARPETA_WEB = RAIZ / "web"
+
+# Códigos de cierre propios del WebSocket (rango 4000–4999 reservado para aplicaciones).
+CIERRE_TOKEN_INVALIDO = 4401
+CIERRE_PROTOCOLO = 4400
+CIERRE_SIN_AUTENTICAR = 4408
+
+TAMANO_MAXIMO_MENSAJE = 64 * 1024
+
+
+class EstaticosSinCache(StaticFiles):
+    """Archivos de `web/` con `Cache-Control: no-cache`, para que la tablet vea los cambios sin limpiar caché."""
+
+    async def get_response(self, path: str, scope: Scope) -> Response:
+        """
+        inputs:
+        ----------
+        path (str): ruta pedida dentro de `web/`.
+        scope (Scope): datos de la petición ASGI.
+
+        outputs
+        ----------
+        Response: el archivo con el encabezado de caché ajustado.
+        """
+        respuesta = await super().get_response(path, scope)
+        respuesta.headers["Cache-Control"] = "no-cache"
+        return respuesta
+
+
+def crear_app(config: Config, espera_auth: float = 5.0, castigo_token: float = 1.0) -> FastAPI:
+    """
+    Construye la aplicación con sus rutas, servicios y filtro de IPs.
+
+    inputs:
+    ----------
+    config (Config): configuración validada.
+    espera_auth (float): segundos que se espera el mensaje de autenticación antes de cerrar.
+    castigo_token (float): segundos de espera tras un token incorrecto, para frenar intentos repetidos.
+
+    outputs
+    ----------
+    FastAPI: aplicación lista para uvicorn.
+    """
+    app = FastAPI(title="Panel tablet", version=VERSION, docs_url=None, redoc_url=None, openapi_url=None)
+    app.add_middleware(FiltroIPs, lista=ListaIPs(config.servidor.ips_permitidas))
+
+    nucleo = Nucleo(config=config, despachador=Despachador(), centro=Centro())
+    cargar_servicios(nucleo)
+    app.state.nucleo = nucleo
+
+    @app.get("/ping")
+    async def ping_http() -> dict[str, object]:
+        """
+        Prueba rápida de que el servidor responde (sin token).
+
+        inputs:
+        ----------
+        (ninguno)
+
+        outputs
+        ----------
+        dict[str, object]: {"pong": True, "hora": hora de la PC en ms}.
+        """
+        return {"pong": True, "hora": hora_ms()}
+
+    @app.websocket("/ws")
+    async def ws_principal(websocket: WebSocket) -> None:
+        """
+        WebSocket principal. El primer mensaje debe ser {"tipo": "auth", "datos": {"token": ...}};
+        después cada mensaje {"tipo", "datos"} se pasa al despachador.
+
+        inputs:
+        ----------
+        websocket (WebSocket): conexión entrante (ya pasó el filtro de IPs).
+
+        outputs
+        ----------
+        None
+        """
+        ip = websocket.client.host if websocket.client else None
+        await websocket.accept()
+
+        try:
+            primero = await asyncio.wait_for(websocket.receive_text(), timeout=espera_auth)
+        except TimeoutError:
+            await websocket.close(code=CIERRE_SIN_AUTENTICAR)
+            return
+        except WebSocketDisconnect:
+            return
+
+        mensaje = _leer_mensaje(primero)
+        if mensaje is None or mensaje[0] != "auth":
+            await websocket.close(code=CIERRE_PROTOCOLO)
+            return
+        if not token_valido(mensaje[1].get("token"), config.servidor.token):
+            log.warning("Token incorrecto desde %s", ip)
+            await asyncio.sleep(castigo_token)
+            await websocket.send_json({"tipo": "auth.error", "datos": {"mensaje": "Token incorrecto"}})
+            await websocket.close(code=CIERRE_TOKEN_INVALIDO)
+            return
+
+        conexion = Conexion(websocket, ip)
+        nucleo.centro.agregar(conexion)
+        log.info("Tablet conectada desde %s (%d activas)", ip, len(nucleo.centro))
+        try:
+            await conexion.enviar(
+                "hola",
+                {"version": VERSION, "servicios": nucleo.disponibles, "hora": hora_ms(), "zona": zona_minutos()},
+            )
+            while True:
+                texto = await websocket.receive_text()
+                await _atender(texto, conexion, nucleo.despachador)
+        except WebSocketDisconnect:
+            pass
+        finally:
+            nucleo.centro.quitar(conexion)
+            log.info("Tablet desconectada (%s)", ip)
+
+    if CARPETA_WEB.is_dir():
+        app.mount("/", EstaticosSinCache(directory=CARPETA_WEB, html=True), name="web")
+    else:
+        log.error("No existe la carpeta %s; no se servirá la interfaz.", CARPETA_WEB)
+    return app
+
+
+def _leer_mensaje(texto: str) -> tuple[str, dict[str, object]] | None:
+    """
+    Interpreta un mensaje JSON `{"tipo": str, "datos": dict}`.
+
+    inputs:
+    ----------
+    texto (str): mensaje crudo del WebSocket.
+
+    outputs
+    ----------
+    tuple[str, dict[str, object]] | None: (tipo, datos), o None si el formato es inválido.
+    """
+    try:
+        mensaje = json.loads(texto)
+    except ValueError:
+        return None
+    if not isinstance(mensaje, dict) or not isinstance(mensaje.get("tipo"), str):
+        return None
+    datos = mensaje.get("datos", {})
+    if datos is None:
+        datos = {}
+    if not isinstance(datos, dict):
+        return None
+    return mensaje["tipo"], datos
+
+
+async def _atender(texto: str, conexion: Conexion, despachador: Despachador) -> None:
+    """
+    Pasa un mensaje al despachador y avisa a la tablet si algo falla, sin cerrar la conexión.
+
+    inputs:
+    ----------
+    texto (str): mensaje crudo.
+    conexion (Conexion): tablet que lo mandó.
+    despachador (Despachador): registro de acciones.
+
+    outputs
+    ----------
+    None
+    """
+    mensaje = _leer_mensaje(texto)
+    if mensaje is None:
+        await conexion.enviar("error", {"mensaje": "Mensaje con formato inválido"})
+        return
+    tipo, datos = mensaje
+    try:
+        await despachador.despachar(tipo, datos, conexion)
+    except AccionDesconocida:
+        await conexion.enviar("error", {"accion": tipo, "mensaje": "Acción desconocida"})
+    except WebSocketDisconnect:
+        raise
+    except Exception as error:  # noqa: BLE001 - un servicio que falla no debe tumbar la conexión
+        log.exception("Error al atender '%s'", tipo)
+        await conexion.enviar("error", {"accion": tipo, "mensaje": str(error)})
+
+
+def _configurar_logging(detallado: bool) -> None:
+    """
+    inputs:
+    ----------
+    detallado (bool): True para nivel DEBUG.
+
+    outputs
+    ----------
+    None
+    """
+    logging.basicConfig(
+        level=logging.DEBUG if detallado else logging.INFO,
+        format="%(asctime)s %(levelname)-7s %(name)s: %(message)s",
+        datefmt="%H:%M:%S",
+    )
+
+
+def main(argumentos: list[str] | None = None) -> int:
+    """
+    Punto de entrada: lee la config, elige interfaces, imprime las URLs y arranca uvicorn.
+
+    inputs:
+    ----------
+    argumentos (list[str] | None): argumentos de línea de comandos (None usa sys.argv).
+
+    outputs
+    ----------
+    int: código de salida (0 bien, 1 error).
+    """
+    parser = argparse.ArgumentParser(description="Servidor del panel de control táctil.")
+    parser.add_argument("--config", type=Path, default=RAIZ / "config.yaml", help="ruta a config.yaml")
+    parser.add_argument("-v", "--detallado", action="store_true", help="log en nivel DEBUG")
+    opciones = parser.parse_args(argumentos)
+    _configurar_logging(opciones.detallado)
+
+    try:
+        config = cargar_config(opciones.config)
+    except ErrorConfig as error:
+        log.error("%s", error)
+        return 1
+
+    locales = ips_locales()
+    ips = resolver_interfaces(config.servidor.interfaces, locales)
+    sockets = abrir_sockets(ips, config.servidor.puerto)
+    if not sockets:
+        log.error(
+            "No hay ninguna interfaz donde escuchar. IPs de esta PC: %s. "
+            "Revisa servidor.interfaces en config.yaml o conecta el anclaje USB.",
+            ", ".join(f"{ip} ({nombre})" for ip, nombre in locales.items()) or "ninguna",
+        )
+        return 1
+
+    app = crear_app(config)
+    log.info("Panel v%s. Abre en la tablet:", VERSION)
+    for sock in sockets:
+        ip, puerto = sock.getsockname()[:2]
+        log.info("    http://%s:%d   (%s)", ip, puerto, locales.get(ip, "local"))
+
+    servidor = uvicorn.Server(
+        uvicorn.Config(app, log_config=None, access_log=False, ws_max_size=TAMANO_MAXIMO_MENSAJE)
+    )
+    servidor.run(sockets=sockets)
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

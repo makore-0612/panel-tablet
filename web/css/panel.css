@@ -1,0 +1,131 @@
+/* Panel táctil — pensado para 1024×600 en Firefox 68. Sin sombras pesadas ni animaciones continuas. */
+
+* { box-sizing: border-box; }
+
+html, body {
+  margin: 0;
+  height: 100%;
+  overflow: hidden;
+  background: #111418;
+  color: #e8eaed;
+  font-family: "Roboto", "Droid Sans", sans-serif;
+  font-size: 18px;
+  -moz-user-select: none;
+  user-select: none;
+  touch-action: manipulation;
+}
+
+body {
+  display: flex;
+  flex-direction: column;
+}
+
+svg { fill: currentColor; }
+
+button {
+  font: inherit;
+  color: inherit;
+  background: #232830;
+  border: 1px solid #343b46;
+  border-radius: 10px;
+  min-height: 64px;
+  padding: 0 20px;
+}
+button:active { background: #3a4250; }
+
+/* ---------- Franja superior ---------- */
+#franja {
+  flex: 0 0 36px;
+  display: flex;
+  align-items: center;
+  padding: 0 14px;
+  background: #0b0d10;
+  border-bottom: 1px solid #262b33;
+  font-size: 16px;
+}
+#reloj { font-weight: bold; font-size: 20px; letter-spacing: 1px; }
+
+.mic { width: 24px; height: 24px; margin-left: auto; margin-right: 18px; }
+.mic svg { width: 24px; height: 24px; }
+.mic-desconocido { color: #4a515c; }
+.mic-silenciado { color: #7d8590; }
+.mic-activo { color: #ff4d4d; }
+
+#estado { display: flex; align-items: center; color: #aab1bb; }
+#estado .punto {
+  width: 12px; height: 12px; border-radius: 50%;
+  margin-right: 8px;
+  background: #ff4d4d;
+}
+#estado.estado-conectando .punto { background: #f2c94c; }
+#estado.estado-conectado .punto { background: #3ddc84; }
+#latencia { margin-left: 10px; min-width: 56px; text-align: right; color: #e8eaed; }
+
+/* ---------- Contenido ---------- */
+#contenido {
+  flex: 1 1 auto;
+  position: relative;
+  overflow: hidden;
+}
+.pestana {
+  display: none;
+  height: 100%;
+  padding: 16px;
+  overflow-y: auto;
+}
+.pestana.activa { display: block; }
+.vacia { color: #59616c; font-size: 26px; text-align: center; margin-top: 140px; }
+.boton-secundario { display: block; margin: 0 auto; }
+
+/* ---------- Barra de pestañas ---------- */
+#barra {
+  flex: 0 0 76px;
+  display: flex;
+  background: #0b0d10;
+  border-top: 1px solid #262b33;
+}
+#barra button {
+  flex: 1 1 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+  padding: 0;
+  color: #7d8590;
+  font-size: 14px;
+}
+#barra button svg { width: 32px; height: 32px; margin-bottom: 2px; }
+#barra button.activa { color: #8ab4f8; background: #1a1f27; }
+#barra button:active { background: #232830; }
+
+/* ---------- Pantalla del token ---------- */
+#pantalla-token {
+  position: fixed;
+  top: 0; right: 0; bottom: 0; left: 0;
+  background: #111418;
+  display: flex;
+  align-items: flex-start;   /* arriba: el teclado de Android tapa la mitad de abajo */
+  justify-content: center;
+  padding-top: 40px;
+  z-index: 10;
+}
+#pantalla-token[hidden] { display: none; }
+#formulario-token { width: 560px; text-align: center; }
+#formulario-token h1 { font-size: 28px; margin: 0 0 8px; }
+#formulario-token p { color: #aab1bb; margin: 0 0 18px; }
+#token-mensaje.error { color: #ff8a80; }
+#campo-token {
+  width: 100%;
+  height: 64px;
+  font-size: 22px;
+  padding: 0 14px;
+  margin-bottom: 14px;
+  color: #e8eaed;
+  background: #0b0d10;
+  border: 1px solid #343b46;
+  border-radius: 10px;
+}
+#formulario-token button { width: 100%; background: #2b5bb5; border-color: #2b5bb5; }

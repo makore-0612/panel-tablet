@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+  <meta name="theme-color" content="#111418">
+  <title>Panel</title>
+  <link rel="stylesheet" href="css/panel.css">
+</head>
+<body>
+  <header id="franja">
+    <span id="reloj">--:--</span>
+    <span id="mic" class="mic mic-desconocido" title="Micrófono">
+      <svg viewBox="0 0 24 24"><path d="M12 15a3 3 0 0 0 3-3V6a3 3 0 0 0-6 0v6a3 3 0 0 0 3 3zm5-3a5 5 0 0 1-10 0H5a7 7 0 0 0 6 6.9V21h2v-2.1A7 7 0 0 0 19 12h-2z"/></svg>
+    </span>
+    <span id="estado" class="estado-desconectado">
+      <span class="punto"></span>
+      <span id="estado-texto">Sin conexión</span>
+      <span id="latencia"></span>
+    </span>
+  </header>
+
+  <main id="contenido">
+    <section class="pestana" id="pestana-musica"><p class="vacia">Música · fase 2</p></section>
+    <section class="pestana" id="pestana-trackpad"><p class="vacia">Trackpad · fase 2</p></section>
+    <section class="pestana" id="pestana-sistema"><p class="vacia">Sistema · fase 3</p></section>
+    <section class="pestana" id="pestana-trabajo"><p class="vacia">Trabajo · fase 4</p></section>
+    <section class="pestana" id="pestana-terminal"><p class="vacia">Terminal · fase 5</p></section>
+    <section class="pestana" id="pestana-mas">
+      <p class="vacia">Más · fase 6</p>
+      <button type="button" id="boton-olvidar-token" class="boton-secundario">Cambiar token</button>
+    </section>
+  </main>
+
+  <nav id="barra">
+    <button type="button" data-pestana="musica">
+      <svg viewBox="0 0 24 24"><path d="M12 3v10.6A4 4 0 1 0 14 17V7h4V3h-6z"/></svg><span>Música</span>
+    </button>
+    <button type="button" data-pestana="trackpad">
+      <svg viewBox="0 0 24 24"><path d="M4 4h16v12H4V4zm2 2v8h12V6H6zM4 18h7v2H4v-2zm9 0h7v2h-7v-2z"/></svg><span>Trackpad</span>
+    </button>
+    <button type="button" data-pestana="sistema">
+      <svg viewBox="0 0 24 24"><path d="M3 21V11h4v10H3zm7 0V3h4v18h-4zm7 0v-7h4v7h-4z"/></svg><span>Sistema</span>
+    </button>
+    <button type="button" data-pestana="trabajo">
+      <svg viewBox="0 0 24 24"><path d="M9 3h6a2 2 0 0 1 2 2v2h3a1 1 0 0 1 1 1v11a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V8a1 1 0 0 1 1-1h3V5a2 2 0 0 1 2-2zm0 4h6V5H9v2z"/></svg><span>Trabajo</span>
+    </button>
+    <button type="button" data-pestana="terminal">
+      <svg viewBox="0 0 24 24"><path d="M3 4h18v16H3V4zm2 2v12h14V6H5zm1.6 2.4L8 7l4 4-4 4-1.4-1.4L9.2 11 6.6 8.4zM12 15h6v2h-6v-2z"/></svg><span>Terminal</span>
+    </button>
+    <button type="button" data-pestana="mas">
+      <svg viewBox="0 0 24 24"><path d="M5 10a2 2 0 1 1 0 4 2 2 0 0 1 0-4zm7 0a2 2 0 1 1 0 4 2 2 0 0 1 0-4zm7 0a2 2 0 1 1 0 4 2 2 0 0 1 0-4z"/></svg><span>Más</span>
+    </button>
+  </nav>
+
+  <div id="pantalla-token" hidden>
+    <form id="formulario-token" autocomplete="off">
+      <h1>Conectar con la PC</h1>
+      <p id="token-mensaje">Escribe el token de <code>config.yaml</code>. Se guarda en esta tablet.</p>
+      <input type="password" id="campo-token" placeholder="Token" autocapitalize="off" autocorrect="off" spellcheck="false">
+      <button type="submit">Conectar</button>
+    </form>
+  </div>
+
+  <script src="js/almacen.js"></script>
+  <script src="js/ws.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>

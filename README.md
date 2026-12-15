@@ -1,2 +1,136 @@
 # panel-tablet
-Enlace de una Nyx Vox como panel de control a una computadora de escritorio
+
+Enlace de una Nyx Vox como panel de control a una computadora de escritorio.
+
+La PC corre un servidor en Python (FastAPI) que hace todo el trabajo. La tablet solo abre una página web en Firefox, en pantalla completa, y manda toques. El plan completo está en [PLAN.md](PLAN.md).
+
+**Estado:** fase 1. Están el esqueleto, la conexión con token, las pestañas vacías y la medición de latencia.
+
+## Requisitos
+
+- **PC:** Windows 10/11 y Python 3.11 o más nuevo.
+- **Tablet:** Android 4.2 con Firefox 68 para Android (APK `fennec-68.x.multi.android-arm.apk` de archive.mozilla.org).
+
+## Instalación (PC)
+
+```powershell
+python -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -r requirements.txt
+copy config.example.yaml config.yaml
+```
+
+Después genera un token y pégalo en `servidor.token` dentro de `config.yaml`:
+
+```powershell
+python -c "import secrets; print(secrets.token_hex(12))"
+```
+
+Son 24 caracteres hexadecimales: suficiente para una red local y fáciles de teclear en la tablet. `config.yaml` no se sube a git.
+
+## Arranque
+
+```powershell
+.\.venv\Scripts\python.exe -m servidor
+```
+
+Al arrancar imprime las URL donde escucha, por ejemplo:
+
+```
+Panel v0.1.0. Abre en la tablet:
+    http://192.168.42.42:8765   (Ethernet 2)
+    http://127.0.0.1:8765   (Loopback Pseudo-Interface 1)
+```
+
+Opciones:
+- `--config ruta.yaml` usa otro archivo de configuración.
+- `-v` activa el log detallado.
+
+## Conexión por anclaje USB
+
+La tablet no tiene `adb reverse` (es Android 4.2), así que se conecta a la PC por red. El cable USB funciona como red y además carga la tablet.
+
+1. Conecta la tablet a un puerto trasero de la PC con un cable de datos.
+2. **No toques "Activar el almacenamiento USB"** si aparece. Si lo activas, el anclaje no funciona.
+3. En la tablet ve a **Ajustes → Más… → Anclaje a red y zona portátil → Anclaje a red USB**.
+4. Windows instala solo el driver RNDIS ("Remote NDIS based Internet Sharing Device") y crea un adaptador nuevo, normalmente **Ethernet 2**:
+   - La tablet queda en `192.168.42.129`.
+   - La PC recibe una IP `192.168.42.x` que **puede cambiar** cada vez que reconectas. Por eso `servidor.interfaces` usa la red `192.168.42.0/24` y no una IP fija.
+
+**Si la PC no ve la tablet** (no aparece nada en `ipconfig`): reinicia la tablet con el cable desconectado, conéctala y vuelve a activar el anclaje. Si sigue sin aparecer, cambia de cable o de puerto. Para diagnosticar:
+
+```powershell
+Get-PnpDevice -InstanceId 'USB\VID_0BB4*' | Select-Object Status, Present, FriendlyName
+```
+
+### Que el internet de la PC no se vaya por la tablet
+
+Windows puede intentar mandar tu tráfico por el adaptador de la tablet. Para evitarlo, en **PowerShell como administrador**:
+
+```powershell
+Set-NetIPInterface -InterfaceAlias 'Ethernet 2' -InterfaceMetric 9999
+```
+
+Para comprobarlo, `Find-NetRoute -RemoteIPAddress 1.1.1.1` debe mostrar tu adaptador normal y no `Ethernet 2`.
+
+### Firewall
+
+Si el firewall bloquea la tablet, crea una regla que solo admita la red del anclaje (PowerShell como administrador):
+
+```powershell
+New-NetFirewallRule -DisplayName "Panel tablet (anclaje USB)" -Direction Inbound -Action Allow `
+  -Protocol TCP -LocalPort 8765 -RemoteAddress 192.168.42.0/24 -Profile Any
+```
+
+### Respaldo: WiFi
+
+Funciona igual por WiFi; solo cambia la IP. En `config.yaml`:
+- Agrega la red de tu casa a `servidor.interfaces` (por ejemplo `192.168.100.0/24`).
+- Agrega la IP de la tablet en esa red a `servidor.ips_permitidas`.
+
+## Primera vez en la tablet
+
+1. Abre Firefox y entra a la URL que imprimió el servidor, por ejemplo `http://192.168.42.42:8765`.
+2. Escribe el token de `config.yaml`. Se guarda en la tablet y no se vuelve a pedir.
+3. Guarda la página en favoritos. Si la IP de la PC cambia, tendrás que corregir la URL.
+4. Toca la pantalla una vez y entra en pantalla completa.
+
+Para cambiar el token después, usa **Más → Cambiar token**.
+
+Arriba se ven:
+- la hora, que sale de la PC aunque el reloj de la tablet esté mal;
+- el indicador del micrófono, que funciona a partir de la fase 2;
+- el estado de la conexión y la latencia de ida y vuelta.
+
+Si se pierde la conexión, el panel se reconecta solo.
+
+## Seguridad
+
+- El servidor solo escucha en las IP o redes de `servidor.interfaces`, nunca en `0.0.0.0` salvo que lo pongas a propósito.
+- Solo acepta conexiones de las IP en `servidor.ips_permitidas`. Las demás reciben un 403.
+- El WebSocket exige el token en el primer mensaje. Con un token incorrecto la conexión se cierra (código 4401), y si no llega en 5 segundos también.
+
+## Pruebas
+
+```powershell
+.\.venv\Scripts\python.exe -m pytest
+```
+
+## Estructura
+
+```
+servidor/
+  main.py          app FastAPI, /ping, /ws y arranque
+  config.py        carga y validación de config.yaml
+  seguridad.py     token y filtro de IPs
+  red.py           IPs locales y en cuáles escuchar
+  despachador.py   acción → función, conexiones activas
+  servicios/       un módulo por servicio; cada uno define registrar(nucleo)
+web/               index.html, css/, js/ (JS plano compatible con Firefox 68)
+tests/
+```
+
+**Protocolo:** cada mensaje del WebSocket es `{"tipo": "...", "datos": {...}}`.
+- Primero la tablet manda `auth` con el token y el servidor responde `hola`.
+- Luego la tablet manda `ping` cada 2 s y el servidor responde `pong` con la hora de la PC.
+
+Para agregar una función nueva, crea un módulo en `servidor/servicios/` con su `registrar(nucleo)`. No hace falta tocar el núcleo.

@@ -1,0 +1,9 @@
+[project]
+name = "panel-tablet"
+version = "0.1.0"
+description = "Tablet vieja como panel de control táctil para la PC"
+requires-python = ">=3.11"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
