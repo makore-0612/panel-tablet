@@ -40,19 +40,46 @@ vigilante:
   #    regex: "epoch (?P<epoch>\\d+).*loss (?P<loss>[\\d.]+)"   # cada grupo es una serie de la gráfica
   #    aviso_regex: "Training finished"                        # avisa en la tablet cuando aparezca
 
+# Botones de la pestaña Trabajo. La tablet solo manda el id. Cada uno lleva exactamente uno de:
+#   comando: programa y argumentos (se abre en su propia ventana; "carpeta" = dónde correrlo)
+#   url:     se abre en el navegador de la PC (solo http/https)
+#   abrir:   carpeta o archivo, con la app que Windows tenga asociada
 lanzadores:
   - id: vscode_proyecto
     nombre: "VS Code · Proyecto"
     comando: ["code", "C:/Users/usuario/proyectos/mi-proyecto"]
   - id: jupyter
     nombre: "Jupyter"
-    comando: ["jupyter", "lab", "--notebook-dir=C:/Users/usuario/escuela"]
+    comando: ["jupyter", "lab"]
+    carpeta: "C:/Users/usuario/escuela"
+  - id: github
+    nombre: "GitHub del proyecto"
+    url: "https://github.com/usuario/mi-proyecto"
+  - id: descargas
+    nombre: "Descargas"
+    abrir: "C:/Users/usuario/Downloads"
 
+# Corren en segundo plano, sin ventana; su salida se ve en la tablet y se pueden detener.
+# Para algo que necesite la consola (activar un entorno, &&, tuberías), usa
+# ["powershell", "-NoProfile", "-Command", "..."] o ["cmd", "/c", "..."].
 comandos_guardados: []
+#  - id: servidor_api
+#    nombre: "Servidor de la API"
+#    comando: ["python", "-m", "uvicorn", "api:app", "--reload"]
+#    carpeta: "C:/Users/usuario/proyectos/mi-api"
+
+# Repos de git que se ven en Trabajo → Git (solo fetch y pull --ff-only; nada de commit ni push).
 repos_git: []
+#  - "C:/Users/usuario/proyectos/mi-proyecto"
+
+# Se pegan en la ventana activa de la PC (portapapeles + Ctrl+V, respeta acentos).
 snippets:
   - nombre: "Nombre completo"
     texto: "Tu Nombre Completo"
+
+portapapeles:
+  historial: true    # guardar lo que copies en la PC (solo en memoria, nunca en disco)
+  maximo: 30
 
 clima:
   latitud: 19.35

@@ -384,8 +384,8 @@ button.presionado { background: var(--panel-activo); color: var(--brillo); }
  * subpestañas quedan ~420 px para dos filas de tarjetas, sin scroll.
  * Los canvas toman su tamaño del CSS (graficas.js lee clientWidth/clientHeight).
  */
-#pestana-sistema { padding: 10px; overflow: hidden; }
-#pestana-sistema.activa { display: flex; flex-direction: column; }
+#pestana-sistema, #pestana-trabajo { padding: 10px; overflow: hidden; }
+#pestana-sistema.activa, #pestana-trabajo.activa { display: flex; flex-direction: column; }
 
 .subpestanas { flex: 0 0 auto; display: flex; margin-bottom: 8px; }
 .subpestanas button {
@@ -547,3 +547,138 @@ canvas.grafica-log { flex: 0 0 120px; display: block; width: 100%; height: 120px
 #alerta-titulo { font-size: 22px; text-transform: uppercase; letter-spacing: 1px; margin-bottom: 8px; }
 #alerta-texto { font-size: 16px; color: var(--texto); white-space: pre-wrap; word-wrap: break-word; }
 .alerta-pie { margin-top: 12px; font-size: 13px; color: var(--texto-tenue); text-align: right; }
+
+/* ---------- Trabajo ---------- */
+button:disabled { opacity: 0.4; }
+button.primario { color: var(--fondo); background: var(--acento); border-color: var(--acento); }
+
+.dos-columnas { flex: 1 1 auto; display: flex; min-height: 0; }
+.dos-columnas[hidden], .vista-columna[hidden] { display: none; }
+.col-izq { flex: 0 0 540px; width: 540px; margin-right: 12px; overflow-y: auto; min-height: 0; }
+.col-izq.angosta { flex-basis: 300px; width: 300px; }
+.col-der { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; min-height: 0; }
+.vista-columna { flex: 1 1 auto; display: flex; flex-direction: column; min-height: 0; }
+.fila-titulo { flex: 0 0 auto; display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; }
+.fila-titulo h2 { margin: 0; }
+.fila-titulo .boton-chico { margin: 0 0 0 6px; }
+.lista-desplazable { flex: 1 1 auto; overflow-y: auto; min-height: 0; }
+
+/* Lanzadores: rejilla de 3 */
+.rejilla-lanzadores { display: flex; flex-wrap: wrap; margin-bottom: 10px; }
+.lanzador {
+  width: 174px;
+  min-height: 60px;
+  margin: 0 8px 8px 0;
+  padding: 4px 10px;
+  text-align: left;
+  text-transform: none;
+  letter-spacing: 0;
+  overflow: hidden;
+}
+.lanzador:nth-child(3n) { margin-right: 0; }
+.lanzador-tipo { display: block; font-size: 11px; color: var(--texto-tenue); text-transform: uppercase; letter-spacing: 1px; }
+.lanzador-nombre { display: block; font-size: 15px; color: var(--brillo); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+/* Comandos guardados */
+.fila-comando {
+  display: flex;
+  align-items: center;
+  margin-bottom: 6px;
+  background: var(--panel);
+  border: 1px solid var(--borde);
+  border-left: 3px solid var(--borde);
+}
+.fila-comando.elegido { border-left-color: var(--acento); background: var(--panel-activo); }
+.comando-texto { flex: 1 1 auto; min-width: 0; padding: 5px 10px; }
+.comando-nombre, .comando-estado { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.comando-nombre { font-size: 16px; color: var(--brillo); }
+.comando-estado { font-size: 13px; color: var(--texto-medio); }
+.fila-comando.corriendo .comando-estado { color: var(--aviso); }
+.fila-comando.fallo .comando-estado { color: var(--acento); }
+.fila-comando button { flex: 0 0 110px; min-height: 52px; padding: 0; border: 0; border-left: 1px solid var(--borde); font-size: 14px; }
+.salida-cabecera {
+  flex: 0 0 auto;
+  display: flex;
+  justify-content: space-between;
+  height: 24px;
+  line-height: 24px;
+  font-size: 14px;
+  color: var(--brillo);
+  white-space: nowrap;
+  overflow: hidden;
+}
+#w-salida-estado { color: var(--texto-medio); font-size: 13px; margin-left: 10px; }
+
+/* Git */
+.repo {
+  padding: 6px 8px;
+  margin-bottom: 6px;
+  background: var(--panel);
+  border: 1px solid var(--borde);
+  border-left: 3px solid var(--acento);
+}
+.repo.con-error { border-left-color: var(--texto-tenue); }
+.repo-cabecera { display: flex; align-items: center; }
+.repo-info { flex: 1 1 auto; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-height: 40px; line-height: 40px; }
+.repo-info span { margin-right: 14px; }
+.repo-nombre { font-size: 17px; color: var(--brillo); }
+.repo-rama { font-size: 15px; color: var(--texto); }
+.repo-marcas { font-size: 14px; color: var(--texto-medio); }
+.repo-marcas.atrasado { color: var(--aviso); }
+.repo-error { font-size: 14px; color: var(--acento); }
+.repo-cabecera .boton-chico { min-height: 42px; margin: 0 0 0 6px; padding: 0 14px; }
+.repo-commit, .repo-ultimo { display: block; font-size: 13px; color: var(--texto-medio); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.repo-ultimo { color: var(--texto-tenue); }
+.repo-ultimo.fallo { color: var(--acento); }
+.repo-archivos {
+  margin: 6px 0 0;
+  max-height: 150px;
+  overflow-y: auto;
+  font-family: var(--mono);
+  font-size: 12px;
+  line-height: 16px;
+  color: var(--texto-medio);
+  white-space: pre;
+}
+
+/* Textos: snippets e historial */
+.snippet {
+  display: block;
+  width: 100%;
+  min-height: 56px;
+  margin-bottom: 6px;
+  padding: 5px 10px;
+  text-align: left;
+  text-transform: none;
+  letter-spacing: 0;
+  overflow: hidden;
+}
+.snippet-nombre { display: block; font-size: 15px; color: var(--brillo); }
+.snippet-vista { display: block; font-size: 12px; color: var(--texto-medio); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.fila-copiado { display: flex; align-items: center; padding: 3px 0; border-bottom: 1px solid var(--borde); }
+.copiado-texto { flex: 1 1 auto; min-width: 0; padding-right: 6px; }
+.copiado-vista, .copiado-meta { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.copiado-vista { font-size: 15px; color: var(--brillo); }
+.copiado-meta { font-size: 12px; color: var(--texto-tenue); }
+.fila-copiado .boton-chico { min-height: 44px; margin: 0 0 0 6px; }
+
+/* Notas */
+.nota-estado { font-size: 13px; color: var(--texto-tenue); }
+.nota-estado.pendiente { color: var(--aviso); }
+.notas-texto {
+  flex: 1 1 auto;
+  width: 100%;
+  min-height: 0;
+  resize: none;
+  padding: 10px 12px;
+  font-family: var(--mono);
+  font-size: 17px;
+  line-height: 24px;
+  color: var(--brillo);
+  background: var(--fondo-barra);
+  border: 1px solid var(--borde);
+  border-radius: 2px;
+  -moz-user-select: text;
+  user-select: text;
+}
+.notas-texto:focus { outline: none; border-color: var(--acento); }

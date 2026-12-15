@@ -4,7 +4,11 @@ Enlace de una Nyx Vox como panel de control a una computadora de escritorio.
 
 La PC corre un servidor en Python (FastAPI) que hace todo el trabajo. La tablet solo abre una página web en Firefox, en pantalla completa, y manda toques. El plan completo está en [PLAN.md](PLAN.md).
 
-**Estado:** fase 3. Funcionan la conexión, la pestaña **Música** (ahora suena, controles, micrófono, salida de audio y mezclador por app), la pestaña **Trackpad** (mouse, scroll y teclado) y la pestaña **Sistema** (métricas con gráficas de 60 s y vigilante de procesos y logs).
+**Estado:** fase 4. Funcionan la conexión y estas pestañas:
+- **Música:** ahora suena, controles, micrófono, salida de audio y mezclador por app.
+- **Trackpad:** mouse, scroll y teclado.
+- **Sistema:** métricas con gráficas de 60 s y vigilante de procesos y logs.
+- **Trabajo:** lanzadores, comandos guardados, git, snippets, historial del portapapeles y notas.
 
 ## Requisitos
 
@@ -191,11 +195,63 @@ vigilante:
 - Si el archivo se trunca o aparece uno más nuevo que coincide con el comodín, el panel cambia solo.
 - `aviso_regex` solo se revisa en líneas nuevas, no en las que ya estaban al arrancar.
 
+## Trabajo
+
+Cuatro vistas. Todo lo que ejecuta algo sale de `config.yaml`; ver los ejemplos en `config.example.yaml`.
+
+### Lanzar
+
+**Lanzadores** (`lanzadores`): botones que abren algo en la PC y se olvidan. Cada uno lleva exactamente uno de estos campos:
+- `comando`: programa y argumentos. Se abre en su propia ventana; `carpeta` indica dónde correrlo.
+- `url`: se abre en el navegador de la PC. Solo `http` o `https`.
+- `abrir`: carpeta o archivo, que se abre con la app que Windows tenga asociada.
+
+Los programas se buscan en el PATH igual que en la terminal, así que `code` encuentra `code.cmd`.
+
+**Comandos guardados** (`comandos_guardados`): corren en segundo plano, sin ventana.
+- Su salida se ve en el panel de la derecha. Las barras de progreso que reescriben la línea se ven como una sola línea.
+- **Detener** termina el proceso y todos sus hijos.
+- Al apagar el servidor también se detienen.
+- No pasan por una consola. Para `&&`, tuberías o activar un entorno, usa `["powershell", "-NoProfile", "-Command", "..."]`.
+
+### Git
+
+Para cada ruta de `repos_git` se ve:
+- la rama;
+- los commits adelantados (↑) y atrasados (↓) respecto a su remoto;
+- cuántos archivos cambiaron (toca el nombre para ver la lista);
+- el último commit.
+
+Se revisan cada 15 s mientras haya una tablet conectada, o al tocar **Revisar**.
+
+- **Fetch** corre `git fetch --prune`.
+- **Pull** corre `git pull --ff-only`. Si hay cambios locales o las historias divergieron, se niega y muestra el error; no toca nada.
+- No hay commit ni push desde la tablet, a propósito.
+
+Git corre sin poder pedir contraseña. Si un repo necesita credenciales que no estén guardadas, fetch falla con el error en vez de quedarse esperando.
+
+### Textos
+
+**Snippets** (`snippets`): al tocarlos se pegan en la ventana activa de la PC. El panel pone el texto en el portapapeles y manda Ctrl+V, así respeta acentos y ñ. Después regresa el texto que tenías copiado.
+
+**Historial del portapapeles**:
+- El servidor guarda los últimos textos que copies en la PC (30 por defecto, `portapapeles.maximo`).
+- **Pegar** lo vuelve a copiar y manda Ctrl+V; **Copiar** solo lo copia.
+- Vive solo en memoria: nunca se escribe a disco y se borra al reiniciar el servidor.
+- **Pausar** deja de guardar; úsalo al copiar contraseñas.
+- Lo que los gestores de contraseñas marcan como privado (KeePass, Bitwarden, 1Password) nunca se guarda, aunque no esté en pausa.
+- Se desactiva del todo con `portapapeles.historial: false`.
+
+### Notas
+
+Un texto libre que se guarda solo, un segundo después de dejar de escribir, en `datos/notas.json`. Si se cae la conexión, la tablet lo guarda y lo manda al reconectar.
+
 ## Seguridad
 
 - El servidor solo escucha en las IP o redes de `servidor.interfaces`, nunca en `0.0.0.0` salvo que lo pongas a propósito.
 - Solo acepta conexiones de las IP en `servidor.ips_permitidas`. Las demás reciben un 403.
 - El WebSocket exige el token en el primer mensaje. Con un token incorrecto la conexión se cierra (código 4401), y si no llega en 5 segundos también.
+- Lanzadores, comandos guardados, repos, snippets y logs salen solo de `config.yaml`: la tablet manda un id, nunca un comando ni una ruta.
 
 ## Pruebas
 
@@ -218,10 +274,14 @@ servidor/
     entrada.py     trackpad, scroll y teclado (pynput)
     sistema.py     métricas e historial de 60 s (psutil, pynvml, LibreHardwareMonitor)
     vigilante.py   procesos vigilados y logs seguidos
+    lanzadores.py  lanzadores y comandos guardados (con su salida)
+    repos.py       estado de git, fetch y pull
+    portapapeles.py historial del portapapeles y snippets (API de Windows con ctypes)
+    notas.py       notas rápidas en datos/notas.json
 web/               index.html, css/, js/ (JS plano compatible con Firefox 68)
   js/graficas.js   gráficas en canvas
   js/avisos.js     pitido, destello y cartel de alerta
-  js/pestanas/     una pestaña por archivo (musica.js, trackpad.js, sistema.js, vigilante.js)
+  js/pestanas/     una pestaña o vista por archivo (musica, trackpad, sistema, vigilante, trabajo, git, textos, notas)
 tests/
 ```
 
@@ -271,3 +331,25 @@ Mensajes del servidor en la fase 3:
 - `vigilante.log`: el log completo, al conectar.
 - `vigilante.log_nuevo`: solo las líneas y puntos nuevos.
 - `aviso`: `{titulo, texto, alerta}`. Con `alerta: true`, la tablet pita y parpadea.
+
+Acciones de la fase 4:
+
+| Acción | Datos |
+|---|---|
+| `lanzador.abrir` | `id` |
+| `comando.correr`, `comando.detener` | `id` |
+| `comando.salida` | `id` (responde `comando.salida` con todo, solo a quien pregunta) |
+| `repos.revisar` | — |
+| `repos.accion` | `id`, `accion` (`fetch` o `pull`) |
+| `snippet.pegar` | `id` (posición en la lista) |
+| `portapapeles.pegar`, `portapapeles.copiar` | `id` |
+| `portapapeles.borrar` | `id`, o nada para borrar todo |
+| `portapapeles.pausa` | — (alterna) |
+| `notas.guardar` | `texto` |
+
+Mensajes del servidor en la fase 4:
+- `lanzadores.lista`, `snippets.lista`: al conectar.
+- `comando.estado`, `comando.salida`, `comando.lineas`: `{id, lineas, en_curso}`, cada 0.4 s mientras haya salida nueva.
+- `repos.estado`.
+- `portapapeles.estado`.
+- `notas.estado`.

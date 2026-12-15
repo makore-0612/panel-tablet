@@ -135,5 +135,44 @@ var Componentes = (function () {
     while (el.firstChild) { el.removeChild(el.firstChild); }
   }
 
-  return { Deslizador: Deslizador, alTocar: alTocar, formatearTiempo: formatearTiempo, vaciar: vaciar };
+  /*
+   * Subpestañas dentro de una pestaña: botones [data-vista=x] que muestran el elemento
+   * con id prefijo + x. Recuerda la última vista en Almacen con la clave dada.
+   * alCambiar(nombre) se llama después de cada cambio. Regresa una función para leer la vista actual.
+   */
+  function subpestanas(seccion, prefijo, clave, alCambiar) {
+    var botones = seccion.querySelectorAll('[data-vista]');
+    var actual = null;
+    function mostrar(nombre) {
+      actual = nombre;
+      for (var i = 0; i < botones.length; i++) {
+        var vista = botones[i].getAttribute('data-vista');
+        botones[i].classList.toggle('activa', vista === nombre);
+        document.getElementById(prefijo + vista).hidden = vista !== nombre;
+      }
+      Almacen.guardar(clave, nombre);
+      if (alCambiar) { alCambiar(nombre); }
+    }
+    for (var i = 0; i < botones.length; i++) {
+      botones[i].addEventListener('click', function () { mostrar(this.getAttribute('data-vista')); });
+    }
+    var guardada = Almacen.leer(clave);
+    var existe = guardada && seccion.querySelector('[data-vista="' + guardada + '"]');
+    mostrar(existe ? guardada : botones[0].getAttribute('data-vista'));
+    return function () { return actual; };
+  }
+
+  // "5 s", "3 min", "2 h", "4 d": tiempo desde una marca en ms (ahora = hora de la PC en ms).
+  function hace(ms, ahora) {
+    var s = Math.max(0, Math.floor((ahora - ms) / 1000));
+    if (s < 60) { return s + ' s'; }
+    if (s < 3600) { return Math.floor(s / 60) + ' min'; }
+    if (s < 86400) { return Math.floor(s / 3600) + ' h'; }
+    return Math.floor(s / 86400) + ' d';
+  }
+
+  return {
+    Deslizador: Deslizador, alTocar: alTocar, formatearTiempo: formatearTiempo, vaciar: vaciar,
+    subpestanas: subpestanas, hace: hace
+  };
 })();

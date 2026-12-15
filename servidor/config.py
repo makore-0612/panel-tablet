@@ -5,8 +5,10 @@ from __future__ import annotations
 import ipaddress
 import re
 from pathlib import Path
+from typing import Any
+
 import yaml
-from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_validator
+from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_validator, model_validator
 
 TOKEN_DE_EJEMPLO = "CAMBIAR-por-algo-largo"
 LONGITUD_MINIMA_TOKEN = 24
@@ -116,19 +118,79 @@ class ConfigEntrada(_Seccion):
     scroll_natural: bool = True
 
 
-class Comando(_Seccion):
-    """Lanzador o comando guardado: la tablet solo manda el `id`, nunca el comando."""
+PATRON_ID = r"^[a-z0-9_\-]+$"
 
-    id: str = Field(min_length=1, pattern=r"^[a-z0-9_\-]+$")
+
+class Lanzador(_Seccion):
+    """
+    Botón que abre algo en la PC. La tablet solo manda el `id`. Lleva exactamente uno de:
+    `comando` (programa y argumentos), `url` (se abre en el navegador) o `abrir`
+    (carpeta o archivo, con la app que Windows tenga asociada).
+    """
+
+    id: str = Field(min_length=1, pattern=PATRON_ID)
+    nombre: str = Field(min_length=1)
+    comando: list[str] | None = Field(default=None, min_length=1)
+    url: str | None = None
+    abrir: str | None = None
+    carpeta: str | None = None  # carpeta de trabajo del comando
+
+    @field_validator("url")
+    @classmethod
+    def _url_web(cls, valor: str | None) -> str | None:
+        """
+        inputs:
+        ----------
+        valor (str | None): URL del lanzador.
+
+        outputs
+        ----------
+        str | None: la misma URL, si empieza con http:// o https://.
+        """
+        if valor is not None and not re.match(r"^https?://", valor):
+            raise ValueError("la url debe empezar con http:// o https://")
+        return valor
+
+    @model_validator(mode="after")
+    def _uno_solo(self) -> Lanzador:
+        """
+        inputs:
+        ----------
+        (ninguno)
+
+        outputs
+        ----------
+        Lanzador: el mismo, si trae exactamente uno de comando, url o abrir.
+        """
+        definidos = [c for c in ("comando", "url", "abrir") if getattr(self, c) is not None]
+        if len(definidos) != 1:
+            raise ValueError("cada lanzador lleva exactamente uno de: comando, url, abrir")
+        if self.carpeta is not None and self.comando is None:
+            raise ValueError("'carpeta' solo aplica a lanzadores con 'comando'")
+        return self
+
+
+class ComandoGuardado(_Seccion):
+    """Comando que corre en segundo plano y cuya salida se ve en la tablet (fase 4)."""
+
+    id: str = Field(min_length=1, pattern=PATRON_ID)
     nombre: str = Field(min_length=1)
     comando: list[str] = Field(min_length=1)
+    carpeta: str | None = None
 
 
 class Snippet(_Seccion):
     """Texto frecuente que se escribe con un toque (fase 4)."""
 
     nombre: str = Field(min_length=1)
-    texto: str
+    texto: str = Field(min_length=1)
+
+
+class ConfigPortapapeles(_Seccion):
+    """Sección `portapapeles` (fase 4). El historial vive solo en memoria, nunca en disco."""
+
+    historial: bool = True
+    maximo: int = Field(default=30, ge=1, le=200)
 
 
 class ConfigSistema(_Seccion):
@@ -250,26 +312,27 @@ class Config(_Seccion):
     entrada: ConfigEntrada = Field(default_factory=ConfigEntrada)
     sistema: ConfigSistema = Field(default_factory=ConfigSistema)
     vigilante: ConfigVigilante = Field(default_factory=ConfigVigilante)
-    lanzadores: list[Comando] = Field(default_factory=list)
-    comandos_guardados: list[Comando] = Field(default_factory=list)
+    lanzadores: list[Lanzador] = Field(default_factory=list)
+    comandos_guardados: list[ComandoGuardado] = Field(default_factory=list)
     repos_git: list[str] = Field(default_factory=list)
     snippets: list[Snippet] = Field(default_factory=list)
+    portapapeles: ConfigPortapapeles = Field(default_factory=ConfigPortapapeles)
     clima: ConfigClima = Field(default_factory=ConfigClima)
     pantalla_descanso: ConfigPantallaDescanso = Field(default_factory=ConfigPantallaDescanso)
 
     @field_validator("lanzadores", "comandos_guardados")
     @classmethod
-    def _ids_unicos(cls, comandos: list[Comando]) -> list[Comando]:
+    def _ids_unicos(cls, comandos: list[Any]) -> list[Any]:
         """
         Evita dos comandos con el mismo id, porque la tablet los pide por id.
 
         inputs:
         ----------
-        comandos (list[Comando]): lanzadores o comandos guardados.
+        comandos (list[Any]): lanzadores o comandos guardados.
 
         outputs
         ----------
-        list[Comando]: la misma lista, si no hay ids repetidos.
+        list[Any]: la misma lista, si no hay ids repetidos.
         """
         vistos: set[str] = set()
         for comando in comandos:
@@ -277,6 +340,25 @@ class Config(_Seccion):
                 raise ValueError(f"el id '{comando.id}' está repetido")
             vistos.add(comando.id)
         return comandos
+
+    @field_validator("repos_git")
+    @classmethod
+    def _repos_unicos(cls, repos: list[str]) -> list[str]:
+        """
+        inputs:
+        ----------
+        repos (list[str]): rutas de los repos de git.
+
+        outputs
+        ----------
+        list[str]: la misma lista, si no hay rutas vacías ni repetidas.
+        """
+        normalizadas = [str(Path(r)).lower() for r in repos]
+        if any(not r.strip() for r in repos):
+            raise ValueError("hay una ruta vacía")
+        if len(set(normalizadas)) != len(normalizadas):
+            raise ValueError("hay un repo repetido")
+        return repos
 
 
 def _formatear_errores(error: ValidationError) -> str:

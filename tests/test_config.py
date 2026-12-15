@@ -30,7 +30,7 @@ def test_ejemplo_valido_con_token_propio(tmp_path: Path) -> None:
     ruta.write_text(texto.replace("CAMBIAR-por-algo-largo", TOKEN_PRUEBA), encoding="utf-8")
     config = cargar_config(ruta)
     assert config.servidor.interfaces == ["192.168.42.0/24", "127.0.0.1"]
-    assert [l.id for l in config.lanzadores] == ["vscode_proyecto", "jupyter"]
+    assert [l.id for l in config.lanzadores] == ["vscode_proyecto", "jupyter", "github", "descargas"]
 
 
 def test_token_corto() -> None:

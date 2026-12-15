@@ -159,7 +159,60 @@
         </div>
       </div>
     </section>
-    <section class="pestana" id="pestana-trabajo"><p class="vacia"><span class="prompt">&gt;</span> trabajo <span class="cursor"></span><small>// fase 4</small></p></section>
+    <section class="pestana" id="pestana-trabajo">
+      <div class="subpestanas">
+        <button type="button" data-vista="lanzar">Lanzar</button>
+        <button type="button" data-vista="git">Git</button>
+        <button type="button" data-vista="textos">Textos</button>
+        <button type="button" data-vista="notas">Notas</button>
+      </div>
+
+      <div id="w-lanzar" class="dos-columnas">
+        <div class="col-izq">
+          <h2><span class="prompt">&gt;</span> lanzadores</h2>
+          <div id="w-lanzadores" class="rejilla-lanzadores"></div>
+          <h2><span class="prompt">&gt;</span> comandos guardados</h2>
+          <div id="w-comandos"></div>
+        </div>
+        <div class="col-der">
+          <div class="salida-cabecera"><span id="w-salida-nombre">// elige un comando</span><span id="w-salida-estado"></span></div>
+          <pre id="w-salida" class="log-lineas"></pre>
+        </div>
+      </div>
+
+      <div id="w-git" class="vista-columna" hidden>
+        <div class="fila-titulo">
+          <h2><span class="prompt">&gt;</span> repos</h2>
+          <button type="button" id="w-git-revisar" class="boton-chico">Revisar</button>
+        </div>
+        <div id="w-repos" class="lista-desplazable"></div>
+      </div>
+
+      <div id="w-textos" class="dos-columnas" hidden>
+        <div class="col-izq angosta">
+          <h2><span class="prompt">&gt;</span> snippets</h2>
+          <div id="w-snippets" class="lista-desplazable"></div>
+        </div>
+        <div class="col-der ancha">
+          <div class="fila-titulo">
+            <h2><span class="prompt">&gt;</span> portapapeles</h2>
+            <span>
+              <button type="button" id="w-pausa" class="boton-chico">Pausar</button>
+              <button type="button" id="w-borrar-todo" class="boton-chico">Borrar todo</button>
+            </span>
+          </div>
+          <div id="w-historial" class="lista-desplazable"></div>
+        </div>
+      </div>
+
+      <div id="w-notas" class="vista-columna" hidden>
+        <div class="fila-titulo">
+          <h2><span class="prompt">&gt;</span> notas</h2>
+          <span id="w-notas-estado" class="nota-estado"></span>
+        </div>
+        <textarea id="w-notas-texto" class="notas-texto" autocomplete="off" autocapitalize="sentences" spellcheck="false" placeholder="// escribe aquí; se guarda solo"></textarea>
+      </div>
+    </section>
     <section class="pestana" id="pestana-terminal"><p class="vacia"><span class="prompt">&gt;</span> terminal <span class="cursor"></span><small>// fase 5</small></p></section>
     <section class="pestana" id="pestana-mas">
       <p class="vacia"><span class="prompt">&gt;</span> mas <span class="cursor"></span><small>// fase 6</small></p>
@@ -215,5 +268,9 @@
   <script src="js/pestanas/trackpad.js"></script>
   <script src="js/pestanas/sistema.js"></script>
   <script src="js/pestanas/vigilante.js"></script>
+  <script src="js/pestanas/trabajo.js"></script>
+  <script src="js/pestanas/git.js"></script>
+  <script src="js/pestanas/textos.js"></script>
+  <script src="js/pestanas/notas.js"></script>
 </body>
 </html>
