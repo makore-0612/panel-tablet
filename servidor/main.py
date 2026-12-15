@@ -7,8 +7,11 @@ import asyncio
 import json
 import logging
 import sys
+import threading
+import time
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
+from logging.handlers import RotatingFileHandler
 from pathlib import Path
 
 import uvicorn
@@ -36,6 +39,7 @@ CIERRE_PROTOCOLO = 4400
 CIERRE_SIN_AUTENTICAR = 4408
 
 TAMANO_MAXIMO_MENSAJE = 64 * 1024
+INTERVALO_RED = 5.0  # s entre revisiones de las interfaces de red
 LIMITE_GANCHO = 6.0  # s máximos de un gancho al conectar/desconectar
 
 
@@ -258,26 +262,67 @@ async def _atender(texto: str, conexion: Conexion, despachador: Despachador) -> 
         await conexion.enviar("error", {"accion": tipo, "mensaje": str(error)})
 
 
-def _configurar_logging(detallado: bool) -> None:
+def _configurar_logging(detallado: bool, archivo: Path | None = None) -> None:
     """
     inputs:
     ----------
     detallado (bool): True para nivel DEBUG.
+    archivo (Path | None): también escribir el log ahí (rota a 1 MB, guarda 3).
 
     outputs
     ----------
-    None
+    None. Sin consola (pythonw) solo se escribe al archivo.
     """
+    manejadores: list[logging.Handler] = []
+    if sys.stderr is not None:
+        manejadores.append(logging.StreamHandler())
+    if archivo is not None:
+        archivo.parent.mkdir(parents=True, exist_ok=True)
+        manejadores.append(RotatingFileHandler(archivo, maxBytes=2**20, backupCount=3, encoding="utf-8"))
     logging.basicConfig(
         level=logging.DEBUG if detallado else logging.INFO,
         format="%(asctime)s %(levelname)-7s %(name)s: %(message)s",
-        datefmt="%H:%M:%S",
+        datefmt="%Y-%m-%d %H:%M:%S" if archivo else "%H:%M:%S",
+        handlers=manejadores or [logging.NullHandler()],
     )
+
+
+def _vigilar_interfaces(servidor: uvicorn.Server, config: Config, actuales: set[str], cambio: threading.Event) -> None:
+    """
+    Revisa cada INTERVALO_RED segundos si cambiaron las IPs donde hay que escuchar (por ejemplo,
+    se conectó la tablet por USB después de arrancar). Si cambiaron, pide a uvicorn que se
+    detenga para volver a abrir los sockets.
+
+    inputs:
+    ----------
+    servidor (uvicorn.Server): servidor en marcha.
+    config (Config): configuración (servidor.interfaces).
+    actuales (set[str]): IPs resueltas al arrancar (aunque alguna no se haya podido abrir).
+    cambio (threading.Event): se activa si hay que reiniciar.
+
+    outputs
+    ----------
+    None: corre en un hilo hasta que el servidor se detiene.
+    """
+    while not servidor.should_exit:
+        time.sleep(INTERVALO_RED)
+        try:
+            nuevas = set(resolver_interfaces(config.servidor.interfaces, ips_locales()))
+        except Exception:  # noqa: BLE001 - un fallo leyendo la red no debe tumbar el servidor
+            log.debug("No se pudieron leer las interfaces", exc_info=True)
+            continue
+        if nuevas != actuales:
+            log.info("Cambiaron las interfaces (%s → %s); reabriendo sockets.",
+                     ", ".join(sorted(actuales)) or "ninguna", ", ".join(sorted(nuevas)) or "ninguna")
+            cambio.set()
+            servidor.should_exit = True
+            return
 
 
 def main(argumentos: list[str] | None = None) -> int:
     """
     Punto de entrada: lee la config, elige interfaces, imprime las URLs y arranca uvicorn.
+    Si después aparece o desaparece una interfaz configurada, vuelve a abrir los sockets.
 
     inputs:
     ----------
@@ -290,8 +335,11 @@ def main(argumentos: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Servidor del panel de control táctil.")
     parser.add_argument("--config", type=Path, default=RAIZ / "config.yaml", help="ruta a config.yaml")
     parser.add_argument("-v", "--detallado", action="store_true", help="log en nivel DEBUG")
+    parser.add_argument("--log", type=Path, default=None, help="escribir también el log en este archivo")
+    parser.add_argument("--esperar-red", action="store_true",
+                        help="si todavía no hay ninguna interfaz, esperar en vez de salir (arranque automático)")
     opciones = parser.parse_args(argumentos)
-    _configurar_logging(opciones.detallado)
+    _configurar_logging(opciones.detallado, opciones.log)
 
     try:
         config = cargar_config(opciones.config)
@@ -299,28 +347,43 @@ def main(argumentos: list[str] | None = None) -> int:
         log.error("%s", error)
         return 1
 
-    locales = ips_locales()
-    ips = resolver_interfaces(config.servidor.interfaces, locales)
-    sockets = abrir_sockets(ips, config.servidor.puerto)
-    if not sockets:
-        log.error(
-            "No hay ninguna interfaz donde escuchar. IPs de esta PC: %s. "
-            "Revisa servidor.interfaces en config.yaml o conecta el anclaje USB.",
-            ", ".join(f"{ip} ({nombre})" for ip, nombre in locales.items()) or "ninguna",
+    avisado = False
+    while True:
+        locales = ips_locales()
+        ips = resolver_interfaces(config.servidor.interfaces, locales)
+        sockets = abrir_sockets(ips, config.servidor.puerto)
+        if not sockets:
+            mensaje = ("No hay ninguna interfaz donde escuchar. IPs de esta PC: %s. "
+                       "Revisa servidor.interfaces en config.yaml o conecta el anclaje USB.")
+            lista = ", ".join(f"{ip} ({nombre})" for ip, nombre in locales.items()) or "ninguna"
+            if not opciones.esperar_red:
+                log.error(mensaje, lista)
+                return 1
+            if not avisado:
+                log.warning(mensaje + " Esperando...", lista)
+                avisado = True
+            time.sleep(INTERVALO_RED)
+            continue
+        avisado = False
+
+        app = crear_app(config)
+        log.info("Panel v%s. Abre en la tablet:", VERSION)
+        for sock in sockets:
+            ip, puerto = sock.getsockname()[:2]
+            log.info("    http://%s:%d   (%s)", ip, puerto, locales.get(ip, "local"))
+
+        servidor = uvicorn.Server(
+            uvicorn.Config(app, log_config=None, access_log=False, ws_max_size=TAMANO_MAXIMO_MENSAJE)
         )
-        return 1
-
-    app = crear_app(config)
-    log.info("Panel v%s. Abre en la tablet:", VERSION)
-    for sock in sockets:
-        ip, puerto = sock.getsockname()[:2]
-        log.info("    http://%s:%d   (%s)", ip, puerto, locales.get(ip, "local"))
-
-    servidor = uvicorn.Server(
-        uvicorn.Config(app, log_config=None, access_log=False, ws_max_size=TAMANO_MAXIMO_MENSAJE)
-    )
-    servidor.run(sockets=sockets)
-    return 0
+        cambio = threading.Event()
+        threading.Thread(
+            target=_vigilar_interfaces, args=(servidor, config, set(ips), cambio), name="red", daemon=True
+        ).start()
+        servidor.run(sockets=sockets)
+        for sock in sockets:
+            sock.close()
+        if not cambio.is_set():
+            return 0
 
 
 if __name__ == "__main__":

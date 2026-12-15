@@ -7,6 +7,7 @@
   <meta name="theme-color" content="#111418">
   <title>Panel</title>
   <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="vendor/xterm/xterm.css">
   <link rel="stylesheet" href="css/panel.css">
 </head>
 <body>
@@ -213,10 +214,114 @@
         <textarea id="w-notas-texto" class="notas-texto" autocomplete="off" autocapitalize="sentences" spellcheck="false" placeholder="// escribe aquí; se guarda solo"></textarea>
       </div>
     </section>
-    <section class="pestana" id="pestana-terminal"><p class="vacia"><span class="prompt">&gt;</span> terminal <span class="cursor"></span><small>// fase 5</small></p></section>
+    <section class="pestana sin-relleno" id="pestana-terminal">
+      <div class="terminal">
+        <div id="term-pantalla" class="term-pantalla"></div>
+        <div id="term-aviso" class="term-aviso" hidden>
+          <span id="term-aviso-texto"></span>
+          <button type="button" id="term-aviso-boton" class="boton-chico">Reconectar</button>
+        </div>
+        <div class="term-teclas">
+          <button type="button" id="term-teclado">Teclado</button>
+          <button type="button" data-seq="esc">Esc</button>
+          <button type="button" data-seq="tab">Tab</button>
+          <button type="button" id="term-ctrl">Ctrl</button>
+          <button type="button" data-seq="ctrl-c">Ctrl+C</button>
+          <button type="button" data-seq="izquierda">&larr;</button>
+          <button type="button" data-seq="arriba">&uarr;</button>
+          <button type="button" data-seq="abajo">&darr;</button>
+          <button type="button" data-seq="derecha">&rarr;</button>
+          <button type="button" id="term-menos">A-</button>
+          <button type="button" id="term-mas">A+</button>
+          <button type="button" id="term-reiniciar">Reiniciar</button>
+        </div>
+        <input id="term-campo" class="term-campo" type="text" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" hidden>
+      </div>
+    </section>
     <section class="pestana" id="pestana-mas">
-      <p class="vacia"><span class="prompt">&gt;</span> mas <span class="cursor"></span><small>// fase 6</small></p>
-      <button type="button" id="boton-olvidar-token" class="boton-secundario">Cambiar token</button>
+      <div class="subpestanas">
+        <button type="button" data-vista="control">Control</button>
+        <button type="button" data-vista="pomodoro">Pomodoro</button>
+        <button type="button" data-vista="entregas">Entregas</button>
+        <button type="button" data-vista="clima">Clima</button>
+      </div>
+
+      <div id="x-control" class="dos-columnas">
+        <div class="col-izq">
+          <h2><span class="prompt">&gt;</span> ventanas</h2>
+          <div class="rejilla-atajos">
+            <button type="button" data-atajo="monitor_izquierda">&larr; Monitor</button>
+            <button type="button" data-atajo="maximizar">Maximizar</button>
+            <button type="button" data-atajo="monitor_derecha">Monitor &rarr;</button>
+            <button type="button" data-atajo="escritorio_izquierda">&larr; Escritorio</button>
+            <button type="button" data-atajo="escritorio">Ver escritorio</button>
+            <button type="button" data-atajo="escritorio_derecha">Escritorio &rarr;</button>
+          </div>
+          <h2><span class="prompt">&gt;</span> energía <small class="nota-inline">// mantén presionado 1 s</small></h2>
+          <div class="rejilla-energia">
+            <button type="button" data-energia="bloquear">Bloquear</button>
+            <button type="button" data-energia="suspender">Suspender</button>
+            <button type="button" data-energia="reiniciar">Reiniciar</button>
+            <button type="button" data-energia="apagar">Apagar</button>
+          </div>
+          <div id="x-programada" class="aviso-energia" hidden>
+            <span id="x-programada-texto"></span>
+            <button type="button" id="x-cancelar" class="boton-chico">Cancelar</button>
+          </div>
+        </div>
+        <div class="col-der">
+          <button type="button" id="x-mic" class="boton-mic-grande">
+            <span class="mic-etiqueta">micrófono</span>
+            <span id="x-mic-estado" class="mic-estado">--</span>
+          </button>
+          <button type="button" id="x-descanso" class="boton-ancho">Pantalla de descanso</button>
+          <button type="button" id="boton-olvidar-token" class="boton-ancho">Cambiar token</button>
+        </div>
+      </div>
+
+      <div id="x-pomodoro" class="vista-columna pomodoro" hidden>
+        <div id="p-fase" class="pomodoro-fase">trabajo</div>
+        <div id="p-tiempo" class="pomodoro-tiempo">25:00</div>
+        <div class="pomodoro-barra"><div id="p-relleno"></div></div>
+        <div id="p-info" class="pomodoro-info"></div>
+        <div class="pomodoro-botones">
+          <button type="button" id="p-iniciar" class="primario">Iniciar</button>
+          <button type="button" id="p-saltar">Saltar</button>
+          <button type="button" id="p-reiniciar">Reiniciar</button>
+        </div>
+      </div>
+
+      <div id="x-entregas" class="dos-columnas" hidden>
+        <div class="col-izq angosta formulario-entrega">
+          <h2><span class="prompt">&gt;</span> nueva entrega</h2>
+          <input id="e-materia" type="text" placeholder="materia" maxlength="60" autocomplete="off">
+          <input id="e-titulo" type="text" placeholder="qué hay que entregar" maxlength="160" autocomplete="off">
+          <div class="fila-fecha">
+            <input id="e-fecha" type="date">
+            <input id="e-hora" type="time" value="23:59">
+          </div>
+          <button type="button" id="e-agregar" class="primario">Agregar</button>
+        </div>
+        <div class="col-der ancha">
+          <h2><span class="prompt">&gt;</span> entregas</h2>
+          <div id="e-lista" class="lista-desplazable"></div>
+        </div>
+      </div>
+
+      <div id="x-clima" class="dos-columnas" hidden>
+        <div class="col-izq angosta clima-actual">
+          <div id="c-temp" class="clima-temp">--°</div>
+          <div id="c-desc" class="clima-desc"></div>
+          <div id="c-detalle" class="clima-detalle"></div>
+          <div id="c-actualizado" class="nota"></div>
+        </div>
+        <div class="col-der ancha">
+          <h2><span class="prompt">&gt;</span> próximas 24 h <small class="nota-inline">// línea: °C · barras: prob. de lluvia</small></h2>
+          <canvas id="c-grafica" class="clima-grafica"></canvas>
+          <div id="c-escala" class="clima-escala"></div>
+          <div id="c-dias" class="clima-dias"></div>
+        </div>
+      </div>
     </section>
   </main>
 
@@ -242,6 +347,14 @@
   </nav>
 
   <div id="aviso" hidden></div>
+  <div id="descanso" hidden>
+    <canvas id="descanso-cielo"></canvas>
+    <div class="descanso-centro">
+      <div id="descanso-hora" class="descanso-hora"></div>
+      <div id="descanso-fecha" class="descanso-fecha"></div>
+      <div id="descanso-info" class="descanso-info"></div>
+    </div>
+  </div>
   <div id="destello" hidden></div>
   <div id="alerta" hidden>
     <div id="alerta-titulo"></div>
@@ -272,5 +385,13 @@
   <script src="js/pestanas/git.js"></script>
   <script src="js/pestanas/textos.js"></script>
   <script src="js/pestanas/notas.js"></script>
+  <script src="vendor/xterm/xterm.js"></script>
+  <script src="vendor/xterm/xterm-addon-fit.js"></script>
+  <script src="js/pestanas/terminal.js"></script>
+  <script src="js/pestanas/mas.js"></script>
+  <script src="js/pestanas/pomodoro.js"></script>
+  <script src="js/pestanas/entregas.js"></script>
+  <script src="js/pestanas/clima.js"></script>
+  <script src="js/descanso.js"></script>
 </body>
 </html>

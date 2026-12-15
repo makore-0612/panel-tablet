@@ -93,10 +93,11 @@ class ConfigServidor(_Seccion):
 
 
 class ConfigTerminal(_Seccion):
-    """Sección `terminal` (fase 5)."""
+    """Sección `terminal` (fase 5). Es la única parte del panel que ejecuta comandos libres."""
 
     habilitada: bool = True
-    shell: str = "powershell.exe"
+    shell: str = Field(default="powershell.exe", min_length=1)  # programa y argumentos, ej. "pwsh.exe -NoLogo"
+    carpeta: str | None = None   # carpeta inicial; vacío = la carpeta del usuario
 
 
 class ConfigAudio(_Seccion):
@@ -290,10 +291,20 @@ class ConfigVigilante(_Seccion):
 
 
 class ConfigClima(_Seccion):
-    """Sección `clima` (fase 6)."""
+    """Sección `clima` (fase 6). La ubicación también sirve para calcular el cielo estrellado."""
 
+    habilitado: bool = True   # consultar Open-Meteo (manda latitud y longitud, nada más)
     latitud: float = Field(default=19.35, ge=-90, le=90)
     longitud: float = Field(default=-99.16, ge=-180, le=180)
+
+
+class ConfigPomodoro(_Seccion):
+    """Sección `pomodoro` (fase 6), en minutos."""
+
+    trabajo: int = Field(default=25, ge=1, le=240)
+    descanso: int = Field(default=5, ge=1, le=120)
+    descanso_largo: int = Field(default=15, ge=1, le=120)
+    ciclos_para_largo: int = Field(default=4, ge=1, le=12)   # pomodoros antes del descanso largo
 
 
 class ConfigPantallaDescanso(_Seccion):
@@ -319,6 +330,7 @@ class Config(_Seccion):
     portapapeles: ConfigPortapapeles = Field(default_factory=ConfigPortapapeles)
     clima: ConfigClima = Field(default_factory=ConfigClima)
     pantalla_descanso: ConfigPantallaDescanso = Field(default_factory=ConfigPantallaDescanso)
+    pomodoro: ConfigPomodoro = Field(default_factory=ConfigPomodoro)
 
     @field_validator("lanzadores", "comandos_guardados")
     @classmethod

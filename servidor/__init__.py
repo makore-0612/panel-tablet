@@ -2,7 +2,7 @@
 
 import sys
 
-VERSION = "0.2.0"
+VERSION = "1.0.0"
 
 # comtypes (lo usa pycaw) inicializa COM en el hilo que lo importa, como STA por defecto. En un hilo
 # STA sin bucle de mensajes de Windows, las operaciones async de WinRT (SMTC) nunca terminan y el

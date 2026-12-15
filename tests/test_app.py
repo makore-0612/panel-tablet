@@ -70,8 +70,9 @@ def test_ws_auth_y_ping(cliente: TestClient) -> None:
         assert hola["tipo"] == "hola"
         servicios = hola["datos"]["servicios"]
         assert servicios == {
-            "audio": True, "conexion": True, "entrada": True, "lanzadores": True, "media": True, "notas": True,
-            "portapapeles": True, "repos": True, "sistema": True, "vigilante": True,
+            "audio": True, "cielo": True, "clima": True, "conexion": True, "entrada": True, "entregas": True,
+            "lanzadores": True, "media": True, "notas": True, "pomodoro": True, "ventanas": True,
+            "portapapeles": True, "repos": True, "sistema": True, "terminal": True, "vigilante": True,
         }
         assert isinstance(hola["datos"]["zona"], int)
 

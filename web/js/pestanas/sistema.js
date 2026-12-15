@@ -59,7 +59,7 @@
   });
 
   function visible() {
-    return seccion.classList.contains('activa') && !$('s-monitor').hidden;
+    return !window.panel.descansando && seccion.classList.contains('activa') && !$('s-monitor').hidden;
   }
 
   function texto(id, valor) { $(id).textContent = valor; }

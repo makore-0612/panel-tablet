@@ -171,8 +171,47 @@ var Componentes = (function () {
     return Math.floor(s / 86400) + ' d';
   }
 
+  /*
+   * Fecha con la hora local de la PC: se leen sus campos con getUTC*(). Si aún no llega la
+   * zona de la PC, usa el reloj de la tablet (y también se lee con getUTC*).
+   */
+  function horaPC(conexion) {
+    if (conexion.zonaServidor === null) {
+      var local = new Date();
+      return new Date(local.getTime() - local.getTimezoneOffset() * 60000);
+    }
+    return new Date(conexion.horaServidor() + conexion.zonaServidor * 60000);
+  }
+
+  /*
+   * Botón que hay que mantener presionado `ms` para que cuente (acciones de energía).
+   * Mientras se presiona se llena una barra (clase "manteniendo"); si se suelta antes, se
+   * llama alSoltarAntes (para explicar qué hacer).
+   */
+  function mantener(el, ms, alCumplir, alSoltarAntes) {
+    var temporizador = null;
+    function soltar() {
+      if (temporizador === null) { return; }
+      clearTimeout(temporizador);
+      temporizador = null;
+      el.classList.remove('manteniendo');
+      if (alSoltarAntes) { alSoltarAntes(); }
+    }
+    el.addEventListener('touchstart', function (e) {
+      e.preventDefault();
+      el.classList.add('manteniendo');
+      temporizador = setTimeout(function () {
+        temporizador = null;
+        el.classList.remove('manteniendo');
+        alCumplir();
+      }, ms);
+    });
+    el.addEventListener('touchend', soltar);
+    el.addEventListener('touchcancel', soltar);
+  }
+
   return {
     Deslizador: Deslizador, alTocar: alTocar, formatearTiempo: formatearTiempo, vaciar: vaciar,
-    subpestanas: subpestanas, hace: hace
+    subpestanas: subpestanas, hace: hace, horaPC: horaPC, mantener: mantener
   };
 })();

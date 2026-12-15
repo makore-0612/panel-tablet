@@ -16,7 +16,7 @@
   var vista = $('s-vigilante');
 
   function visible() {
-    return seccion.classList.contains('activa') && !vista.hidden;
+    return !window.panel.descansando && seccion.classList.contains('activa') && !vista.hidden;
   }
 
   function hace(ms) {

@@ -11,9 +11,11 @@ servidor:
   # IPs (o redes) que pueden conectarse. Lista vacía = cualquiera (no recomendado).
   ips_permitidas: ["192.168.42.129", "127.0.0.1"]
 
+# Terminal de la pestaña Terminal: lo único del panel que ejecuta comandos libres.
 terminal:
-  habilitada: true
-  shell: "powershell.exe"
+  habilitada: true          # false = el WebSocket /ws/term no abre ningún shell
+  shell: "powershell.exe"   # o "pwsh.exe -NoLogo", "cmd.exe"...
+  # carpeta: "C:/Users/usuario/proyectos"   # carpeta inicial (por defecto, la del usuario)
 
 audio:
   # Parte del nombre de la bocina Bluetooth, tal como sale en Windows (ej. "Hisense").
@@ -81,10 +83,21 @@ portapapeles:
   historial: true    # guardar lo que copies en la PC (solo en memoria, nunca en disco)
   maximo: 30
 
+# Clima de Open-Meteo (sin API key; solo se manda la latitud y longitud). La misma ubicación
+# sirve para calcular el cielo estrellado de la pantalla de descanso.
 clima:
+  habilitado: true
   latitud: 19.35
   longitud: -99.16
 
+# Tras estos minutos sin tocar la tablet aparece un reloj grande (y el cielo de esta noche).
 pantalla_descanso:
   minutos: 5
   cielo_estrellado: true
+
+# Minutos de cada fase; cada `ciclos_para_largo` pomodoros toca un descanso largo.
+pomodoro:
+  trabajo: 25
+  descanso: 5
+  descanso_largo: 15
+  ciclos_para_largo: 4

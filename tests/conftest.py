@@ -30,7 +30,8 @@ def datos_config(**servidor: Any) -> dict[str, Any]:
         "ips_permitidas": ["127.0.0.1"],
     }
     base.update(servidor)
-    return {"servidor": base}
+    # Sin consultas a internet durante las pruebas.
+    return {"servidor": base, "clima": {"habilitado": False}}
 
 
 @pytest.fixture
