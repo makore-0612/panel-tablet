@@ -4,8 +4,6 @@ from __future__ import annotations
 
 import ipaddress
 from pathlib import Path
-from typing import Literal
-
 import yaml
 from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_validator
 
@@ -99,10 +97,22 @@ class ConfigTerminal(_Seccion):
 
 
 class ConfigAudio(_Seccion):
-    """Sección `audio` (fase 2)."""
+    """Sección `audio`. La salida se cambia con pycaw (IPolicyConfig), sin herramientas externas."""
 
-    herramienta_salida: Literal["svcl", "powershell"] = "svcl"
-    ruta_svcl: str = "C:/herramientas/svcl.exe"
+    # Parte del nombre de la bocina Bluetooth (ej. "Hisense"). Si no está conectada, la tablet avisa.
+    bocina: str = ""
+
+
+class ConfigEntrada(_Seccion):
+    """Sección `entrada`: trackpad y scroll."""
+
+    # Calibrado para el diseño a 1024 px de ancho (1 px de la tablet = 1 px real de su pantalla).
+    sensibilidad: float = Field(default=0.85, gt=0, le=10)
+    # Exponente de la curva: 1 = sin aceleración; más alto = los movimientos rápidos llegan más lejos.
+    aceleracion: float = Field(default=1.35, ge=1, le=3)
+    # Píxeles de dedo (en la tablet) que equivalen a un "clic" de la rueda del mouse.
+    scroll_px_por_paso: float = Field(default=64, gt=0, le=1000)
+    scroll_natural: bool = True
 
 
 class Comando(_Seccion):
@@ -140,6 +150,7 @@ class Config(_Seccion):
     servidor: ConfigServidor
     terminal: ConfigTerminal = Field(default_factory=ConfigTerminal)
     audio: ConfigAudio = Field(default_factory=ConfigAudio)
+    entrada: ConfigEntrada = Field(default_factory=ConfigEntrada)
     lanzadores: list[Comando] = Field(default_factory=list)
     comandos_guardados: list[Comando] = Field(default_factory=list)
     repos_git: list[str] = Field(default_factory=list)

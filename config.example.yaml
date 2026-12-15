@@ -16,8 +16,15 @@ terminal:
   shell: "powershell.exe"
 
 audio:
-  herramienta_salida: "svcl"       # svcl | powershell
-  ruta_svcl: "C:/herramientas/svcl.exe"
+  # Parte del nombre de la bocina Bluetooth, tal como sale en Windows (ej. "Hisense").
+  # Si no está conectada, aparece atenuada en la lista de salidas. Vacío = no se muestra.
+  bocina: ""
+
+entrada:
+  sensibilidad: 0.85       # multiplicador base del cursor
+  aceleracion: 1.35        # 1 = sin aceleración; 1.2–1.6 se siente natural
+  scroll_px_por_paso: 64   # px de dedo por "clic" de rueda; menor = scroll más rápido
+  scroll_natural: true     # como en el celular: subes el dedo y el contenido sube
 
 lanzadores:
   - id: vscode_proyecto

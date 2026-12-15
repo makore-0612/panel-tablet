@@ -5,6 +5,15 @@ websockets>=12
 pyyaml>=6
 psutil>=5.9
 
+# Fase 2: audio, música y entrada (solo Windows)
+pycaw>=20240316        # incluye SetDefaultDevice (IPolicyConfig) para cambiar la salida
+comtypes>=1.4
+pynput>=1.7
+winrt-runtime>=2
+winrt-Windows.Media.Control>=2
+winrt-Windows.Foundation>=2
+winrt-Windows.Storage.Streams>=2
+
 # Pruebas
 pytest>=8
 httpx2

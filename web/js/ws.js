@@ -79,7 +79,10 @@ var ConexionPanel = (function () {
 
     ws.onopen = function () {
       if (self.ws !== ws) { return; }
-      ws.send(JSON.stringify({ tipo: 'auth', datos: { token: token } }));
+      ws.send(JSON.stringify({ tipo: 'auth', datos: {
+        token: token,
+        pantalla: { ancho: window.innerWidth, alto: window.innerHeight, escala: window.devicePixelRatio || 1 }
+      } }));
     };
 
     ws.onmessage = function (evento) {

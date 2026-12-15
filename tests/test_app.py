@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from typing import Any
+
 import pytest
 from starlette.testclient import TestClient
 from starlette.websockets import WebSocketDisconnect
@@ -41,31 +43,55 @@ def test_ip_no_permitida(config: Config) -> None:
     assert error.value.code == 1008
 
 
+def recibir(ws: Any, tipo: str) -> dict[str, Any]:
+    """
+    Lee mensajes hasta encontrar uno del tipo pedido (salta los estados que mandan los servicios).
+
+    inputs:
+    ----------
+    ws (Any): WebSocket de prueba.
+    tipo (str): tipo de mensaje esperado.
+
+    outputs
+    ----------
+    dict[str, Any]: el mensaje completo.
+    """
+    for _ in range(20):
+        mensaje = ws.receive_json()
+        if mensaje["tipo"] == tipo:
+            return mensaje
+    raise AssertionError(f"No llegó ningún mensaje '{tipo}'")
+
+
 def test_ws_auth_y_ping(cliente: TestClient) -> None:
     with cliente.websocket_connect("/ws") as ws:
         ws.send_json({"tipo": "auth", "datos": {"token": TOKEN_PRUEBA}})
         hola = ws.receive_json()
         assert hola["tipo"] == "hola"
-        assert hola["datos"]["servicios"]["conexion"] is True
+        servicios = hola["datos"]["servicios"]
+        assert servicios == {"audio": True, "conexion": True, "entrada": True, "media": True}
         assert isinstance(hola["datos"]["zona"], int)
 
+        # Al conectar, cada servicio manda su estado actual.
+        assert "salidas" in recibir(ws, "audio.estado")["datos"]
+        assert "smtc" in recibir(ws, "media.estado")["datos"]
+
         ws.send_json({"tipo": "ping", "datos": {"id": 7}})
-        pong = ws.receive_json()
-        assert pong["tipo"] == "pong"
+        pong = recibir(ws, "pong")
         assert pong["datos"]["id"] == 7
 
         ws.send_json({"tipo": "no.existe", "datos": {}})
-        assert ws.receive_json() == {
-            "tipo": "error",
-            "datos": {"accion": "no.existe", "mensaje": "Acción desconocida"},
-        }
+        assert recibir(ws, "error")["datos"] == {"accion": "no.existe", "mensaje": "Acción desconocida"}
+
+        ws.send_json({"tipo": "audio.volumen", "datos": {"volumen": "fuerte"}})
+        assert recibir(ws, "error")["datos"] == {"accion": "audio.volumen", "mensaje": "'volumen' debe ser un número"}
 
         ws.send_text("esto no es json")
-        assert ws.receive_json()["tipo"] == "error"
+        assert recibir(ws, "error")["datos"]["mensaje"] == "Mensaje con formato inválido"
 
         # La conexión sigue viva tras los errores.
         ws.send_json({"tipo": "ping", "datos": {"id": 8}})
-        assert ws.receive_json()["datos"]["id"] == 8
+        assert recibir(ws, "pong")["datos"]["id"] == 8
 
 
 def test_ws_token_incorrecto(cliente: TestClient) -> None:

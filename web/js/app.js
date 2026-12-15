@@ -53,7 +53,7 @@
   var estado = document.getElementById('estado');
   var estadoTexto = document.getElementById('estado-texto');
   var latencia = document.getElementById('latencia');
-  var TEXTOS_ESTADO = { desconectado: 'Sin conexión', conectando: 'Conectando…', conectado: 'Conectado' };
+  var TEXTOS_ESTADO = { desconectado: 'Sin conexión', conectando: 'Conectando...', conectado: 'En línea' };
 
   conexion.on('estado', function (nuevo) {
     estado.className = 'estado-' + nuevo;
@@ -64,6 +64,29 @@
   conexion.on('latencia', function (datos) {
     latencia.textContent = Math.round(datos.mediana) + ' ms';
   });
+
+  /* ---------- Indicador del micrófono (rojo = encendido, te están oyendo) ---------- */
+  var indicadorMic = document.getElementById('mic');
+  conexion.on('audio.estado', function (estado) {
+    var mic = estado.microfono;
+    indicadorMic.className = 'mic ' + (!mic ? 'mic-desconocido' : mic.silenciado ? 'mic-silenciado' : 'mic-activo');
+  });
+  conexion.on('estado', function (nuevo) {
+    if (nuevo !== 'conectado') { indicadorMic.className = 'mic mic-desconocido'; }
+  });
+
+  /* ---------- Errores que manda el servidor ---------- */
+  var aviso = document.getElementById('aviso');
+  var temporizadorAviso = null;
+  function mostrarAviso(texto) {
+    aviso.textContent = '! ' + texto;
+    aviso.hidden = false;
+    clearTimeout(temporizadorAviso);
+    temporizadorAviso = setTimeout(function () { aviso.hidden = true; }, 3500);
+  }
+  window.panel.mostrarAviso = mostrarAviso;
+  aviso.addEventListener('click', function () { aviso.hidden = true; });
+  conexion.on('error', function (datos) { mostrarAviso(datos.mensaje || 'Error en el servidor'); });
 
   /* ---------- Token ---------- */
   var pantallaToken = document.getElementById('pantalla-token');
@@ -98,7 +121,7 @@
   conexion.on('token-requerido', function () { pedirToken(); });
   conexion.on('token-invalido', function () {
     Almacen.borrar('token');
-    pedirToken('Token incorrecto. Revísalo en config.yaml.');
+    pedirToken('ERROR: token rechazado. Revisa config.yaml.');
   });
 
   document.getElementById('boton-olvidar-token').addEventListener('click', function () {

@@ -7,6 +7,8 @@ import asyncio
 import json
 import logging
 import sys
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
 from pathlib import Path
 
 import uvicorn
@@ -17,7 +19,7 @@ from starlette.types import Scope
 
 from servidor import VERSION
 from servidor.config import Config, ErrorConfig, cargar_config
-from servidor.despachador import AccionDesconocida, Centro, Conexion, Despachador
+from servidor.despachador import AccionDesconocida, Centro, Conexion, DatoInvalido, Despachador
 from servidor.red import abrir_sockets, ips_locales, resolver_interfaces
 from servidor.seguridad import FiltroIPs, ListaIPs, token_valido
 from servidor.servicios import Nucleo, cargar_servicios
@@ -34,6 +36,7 @@ CIERRE_PROTOCOLO = 4400
 CIERRE_SIN_AUTENTICAR = 4408
 
 TAMANO_MAXIMO_MENSAJE = 64 * 1024
+LIMITE_GANCHO = 6.0  # s máximos de un gancho al conectar/desconectar
 
 
 class EstaticosSinCache(StaticFiles):
@@ -69,12 +72,41 @@ def crear_app(config: Config, espera_auth: float = 5.0, castigo_token: float = 1
     ----------
     FastAPI: aplicación lista para uvicorn.
     """
-    app = FastAPI(title="Panel tablet", version=VERSION, docs_url=None, redoc_url=None, openapi_url=None)
-    app.add_middleware(FiltroIPs, lista=ListaIPs(config.servidor.ips_permitidas))
-
     nucleo = Nucleo(config=config, despachador=Despachador(), centro=Centro())
     cargar_servicios(nucleo)
+
+    @asynccontextmanager
+    async def ciclo_de_vida(_app: FastAPI) -> AsyncIterator[None]:
+        """
+        Arranca las tareas periódicas de los servicios y las cancela al apagar.
+
+        inputs:
+        ----------
+        _app (FastAPI): la aplicación (no se usa).
+
+        outputs
+        ----------
+        AsyncIterator[None]: contexto de vida del servidor.
+        """
+        tareas = [asyncio.create_task(tarea()) for tarea in nucleo.tareas]
+        try:
+            yield
+        finally:
+            for tarea in tareas:
+                tarea.cancel()
+            await asyncio.gather(*tareas, return_exceptions=True)
+
+    app = FastAPI(
+        title="Panel tablet",
+        version=VERSION,
+        docs_url=None,
+        redoc_url=None,
+        openapi_url=None,
+        lifespan=ciclo_de_vida,
+    )
+    app.add_middleware(FiltroIPs, lista=ListaIPs(config.servidor.ips_permitidas))
     app.state.nucleo = nucleo
+    app.include_router(nucleo.rutas)
 
     @app.get("/ping")
     async def ping_http() -> dict[str, object]:
@@ -129,12 +161,24 @@ def crear_app(config: Config, espera_auth: float = 5.0, castigo_token: float = 1
 
         conexion = Conexion(websocket, ip)
         nucleo.centro.agregar(conexion)
-        log.info("Tablet conectada desde %s (%d activas)", ip, len(nucleo.centro))
+        pantalla = mensaje[1].get("pantalla")
+        if isinstance(pantalla, dict):
+            log.info(
+                "Tablet conectada desde %s (%d activas), pantalla %sx%s px a escala %s",
+                ip, len(nucleo.centro), pantalla.get("ancho"), pantalla.get("alto"), pantalla.get("escala"),
+            )
+        else:
+            log.info("Tablet conectada desde %s (%d activas)", ip, len(nucleo.centro))
         try:
             await conexion.enviar(
                 "hola",
                 {"version": VERSION, "servicios": nucleo.disponibles, "hora": hora_ms(), "zona": zona_minutos()},
             )
+            for gancho in nucleo.al_conectar:
+                try:
+                    await asyncio.wait_for(gancho(conexion), timeout=LIMITE_GANCHO)
+                except TimeoutError:
+                    log.warning("Un servicio tardó más de %.0f s en saludar a la tablet; se omite.", LIMITE_GANCHO)
             while True:
                 texto = await websocket.receive_text()
                 await _atender(texto, conexion, nucleo.despachador)
@@ -142,6 +186,11 @@ def crear_app(config: Config, espera_auth: float = 5.0, castigo_token: float = 1
             pass
         finally:
             nucleo.centro.quitar(conexion)
+            for gancho in nucleo.al_desconectar:
+                try:
+                    await asyncio.wait_for(gancho(conexion), timeout=LIMITE_GANCHO)
+                except Exception:  # noqa: BLE001
+                    log.exception("Fallo en un gancho de desconexión")
             log.info("Tablet desconectada (%s)", ip)
 
     if CARPETA_WEB.is_dir():
@@ -200,6 +249,8 @@ async def _atender(texto: str, conexion: Conexion, despachador: Despachador) -> 
         await despachador.despachar(tipo, datos, conexion)
     except AccionDesconocida:
         await conexion.enviar("error", {"accion": tipo, "mensaje": "Acción desconocida"})
+    except DatoInvalido as error:
+        await conexion.enviar("error", {"accion": tipo, "mensaje": str(error)})
     except WebSocketDisconnect:
         raise
     except Exception as error:  # noqa: BLE001 - un servicio que falla no debe tumbar la conexión

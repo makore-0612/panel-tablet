@@ -2,9 +2,11 @@
 <html lang="es">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+  <!-- Ancho fijo: Firefox en la Vox escala la página para que 1 px del diseño = 1 px real de la pantalla. -->
+  <meta name="viewport" content="width=1024, user-scalable=no">
   <meta name="theme-color" content="#111418">
   <title>Panel</title>
+  <link rel="icon" href="data:,">
   <link rel="stylesheet" href="css/panel.css">
 </head>
 <body>
@@ -21,13 +23,82 @@
   </header>
 
   <main id="contenido">
-    <section class="pestana" id="pestana-musica"><p class="vacia">Música · fase 2</p></section>
-    <section class="pestana" id="pestana-trackpad"><p class="vacia">Trackpad · fase 2</p></section>
-    <section class="pestana" id="pestana-sistema"><p class="vacia">Sistema · fase 3</p></section>
-    <section class="pestana" id="pestana-trabajo"><p class="vacia">Trabajo · fase 4</p></section>
-    <section class="pestana" id="pestana-terminal"><p class="vacia">Terminal · fase 5</p></section>
+    <section class="pestana" id="pestana-musica">
+      <div class="musica">
+        <div class="musica-izq">
+          <div class="ahora">
+            <div class="caratula" id="m-caratula"><span>sin<br>carátula</span></div>
+            <div class="ahora-texto">
+              <div class="etiqueta" id="m-app">// sin reproducción</div>
+              <div class="titulo" id="m-titulo">—</div>
+              <div class="artista" id="m-artista"></div>
+              <div class="album" id="m-album"></div>
+            </div>
+          </div>
+          <div class="progreso">
+            <div class="progreso-barra"><div id="m-progreso-relleno"></div></div>
+            <div class="progreso-tiempos"><span id="m-pos">-:--</span><span id="m-dur">-:--</span></div>
+          </div>
+          <div class="controles">
+            <button type="button" id="m-anterior" aria-label="Anterior">
+              <svg viewBox="0 0 24 24"><path d="M6 5h2v14H6V5zm3.5 7L19 5v14l-9.5-7z"/></svg>
+            </button>
+            <button type="button" id="m-play" class="boton-play" aria-label="Play/pausa">
+              <svg class="icono-play" viewBox="0 0 24 24"><path d="M7 4l13 8-13 8V4z"/></svg>
+              <svg class="icono-pausa" viewBox="0 0 24 24"><path d="M6 4h4v16H6V4zm8 0h4v16h-4V4z"/></svg>
+            </button>
+            <button type="button" id="m-siguiente" aria-label="Siguiente">
+              <svg viewBox="0 0 24 24"><path d="M16 5h2v14h-2V5zM5 5l9.5 7L5 19V5z"/></svg>
+            </button>
+          </div>
+          <button type="button" id="m-mic" class="boton-mic">MIC: --</button>
+        </div>
+        <div class="musica-der">
+          <h2><span class="prompt">&gt;</span> salida</h2>
+          <div id="m-salidas"></div>
+          <h2><span class="prompt">&gt;</span> mezclador</h2>
+          <div id="m-mezclador"></div>
+        </div>
+      </div>
+    </section>
+
+    <section class="pestana sin-relleno" id="pestana-trackpad">
+      <div class="trackpad">
+        <div id="t-teclado" class="teclado" hidden>
+          <input id="t-campo" type="text" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" aria-label="Texto para la PC">
+          <div class="teclas">
+            <button type="button" data-tecla="esc">Esc</button>
+            <button type="button" data-tecla="tab">Tab</button>
+            <button type="button" data-mod="ctrl">Ctrl</button>
+            <button type="button" data-mod="alt">Alt</button>
+            <button type="button" data-mod="shift">Shift</button>
+            <button type="button" data-mod="win">Win</button>
+            <button type="button" data-tecla="izquierda">&larr;</button>
+            <button type="button" data-tecla="arriba">&uarr;</button>
+            <button type="button" data-tecla="abajo">&darr;</button>
+            <button type="button" data-tecla="derecha">&rarr;</button>
+            <button type="button" data-tecla="retroceso">Borrar</button>
+            <button type="button" data-tecla="enter">Enter</button>
+          </div>
+        </div>
+        <div id="t-area" class="area-trackpad">
+          <p class="area-ayuda">
+            // 1 dedo: mover &middot; toque: clic &middot; doble toque y arrastra: arrastrar<br>
+            // 2 dedos: scroll &middot; toque con 2: clic derecho
+          </p>
+        </div>
+        <div class="botones-trackpad">
+          <button type="button" id="t-izq">Izq</button>
+          <button type="button" id="t-der">Der</button>
+          <button type="button" id="t-abrir-teclado">Teclado</button>
+        </div>
+      </div>
+    </section>
+    <section class="pestana" id="pestana-sistema"><p class="vacia"><span class="prompt">&gt;</span> sistema <span class="cursor"></span><small>// fase 3</small></p></section>
+    <section class="pestana" id="pestana-trabajo"><p class="vacia"><span class="prompt">&gt;</span> trabajo <span class="cursor"></span><small>// fase 4</small></p></section>
+    <section class="pestana" id="pestana-terminal"><p class="vacia"><span class="prompt">&gt;</span> terminal <span class="cursor"></span><small>// fase 5</small></p></section>
     <section class="pestana" id="pestana-mas">
-      <p class="vacia">Más · fase 6</p>
+      <p class="vacia"><span class="prompt">&gt;</span> mas <span class="cursor"></span><small>// fase 6</small></p>
       <button type="button" id="boton-olvidar-token" class="boton-secundario">Cambiar token</button>
     </section>
   </main>
@@ -53,10 +124,12 @@
     </button>
   </nav>
 
+  <div id="aviso" hidden></div>
+
   <div id="pantalla-token" hidden>
     <form id="formulario-token" autocomplete="off">
-      <h1>Conectar con la PC</h1>
-      <p id="token-mensaje">Escribe el token de <code>config.yaml</code>. Se guarda en esta tablet.</p>
+      <h1><span class="prompt">&gt;</span> auth --pc</h1>
+      <p id="token-mensaje">// token de <code>config.yaml</code>. Se guarda en esta tablet.</p>
       <input type="password" id="campo-token" placeholder="Token" autocapitalize="off" autocorrect="off" spellcheck="false">
       <button type="submit">Conectar</button>
     </form>
@@ -64,6 +137,9 @@
 
   <script src="js/almacen.js"></script>
   <script src="js/ws.js"></script>
+  <script src="js/componentes.js"></script>
   <script src="js/app.js"></script>
+  <script src="js/pestanas/musica.js"></script>
+  <script src="js/pestanas/trackpad.js"></script>
 </body>
 </html>

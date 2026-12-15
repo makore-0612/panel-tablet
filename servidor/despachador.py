@@ -5,7 +5,8 @@ from __future__ import annotations
 import asyncio
 import inspect
 import logging
-from collections.abc import Awaitable, Callable
+import math
+from collections.abc import Awaitable, Callable, Collection
 from typing import Any
 
 from fastapi import WebSocket
@@ -13,6 +14,75 @@ from fastapi import WebSocket
 log = logging.getLogger(__name__)
 
 Datos = dict[str, Any]
+
+
+class DatoInvalido(ValueError):
+    """Un parámetro que mandó la tablet no tiene el tipo o valor esperado."""
+
+
+def leer_numero(datos: Datos, clave: str, minimo: float, maximo: float, defecto: float | None = None) -> float:
+    """
+    Lee un número de los datos de una acción y lo recorta al rango permitido.
+
+    inputs:
+    ----------
+    datos (Datos): parámetros recibidos.
+    clave (str): nombre del parámetro.
+    minimo (float): valor mínimo admitido.
+    maximo (float): valor máximo admitido.
+    defecto (float | None): valor si falta la clave; None la vuelve obligatoria.
+
+    outputs
+    ----------
+    float: el número dentro de [minimo, maximo]. Lanza DatoInvalido si no es un número finito.
+    """
+    valor = datos.get(clave, defecto)
+    if isinstance(valor, bool) or not isinstance(valor, int | float) or not math.isfinite(valor):
+        raise DatoInvalido(f"'{clave}' debe ser un número")
+    return min(max(float(valor), minimo), maximo)
+
+
+def leer_texto(datos: Datos, clave: str, largo_maximo: int) -> str:
+    """
+    Lee un texto obligatorio con largo acotado.
+
+    inputs:
+    ----------
+    datos (Datos): parámetros recibidos.
+    clave (str): nombre del parámetro.
+    largo_maximo (int): caracteres máximos.
+
+    outputs
+    ----------
+    str: el texto. Lanza DatoInvalido si falta, no es texto o es demasiado largo.
+    """
+    valor = datos.get(clave)
+    if not isinstance(valor, str):
+        raise DatoInvalido(f"'{clave}' debe ser texto")
+    if len(valor) > largo_maximo:
+        raise DatoInvalido(f"'{clave}' es demasiado largo (máx. {largo_maximo})")
+    return valor
+
+
+def leer_opcion(datos: Datos, clave: str, opciones: Collection[str], defecto: str | None = None) -> str:
+    """
+    Lee un texto que debe ser una de las opciones permitidas.
+
+    inputs:
+    ----------
+    datos (Datos): parámetros recibidos.
+    clave (str): nombre del parámetro.
+    opciones (Collection[str]): valores aceptados.
+    defecto (str | None): valor si falta la clave; None la vuelve obligatoria.
+
+    outputs
+    ----------
+    str: la opción elegida. Lanza DatoInvalido si no está entre las permitidas.
+    """
+    valor = datos.get(clave, defecto)
+    if valor not in opciones:
+        raise DatoInvalido(f"'{clave}' debe ser uno de: {', '.join(sorted(opciones))}")
+    return valor
 
 
 class Conexion:
@@ -103,6 +173,15 @@ class Despachador:
         """
 
         def decorar(manejador: Manejador) -> Manejador:
+            """
+            inputs:
+            ----------
+            manejador (Manejador): función a registrar.
+
+            outputs
+            ----------
+            Manejador: la misma función, sin cambios.
+            """
             self.registrar(tipo, manejador)
             return manejador
 

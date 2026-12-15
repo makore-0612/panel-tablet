@@ -4,7 +4,7 @@ Enlace de una Nyx Vox como panel de control a una computadora de escritorio.
 
 La PC corre un servidor en Python (FastAPI) que hace todo el trabajo. La tablet solo abre una página web en Firefox, en pantalla completa, y manda toques. El plan completo está en [PLAN.md](PLAN.md).
 
-**Estado:** fase 1. Están el esqueleto, la conexión con token, las pestañas vacías y la medición de latencia.
+**Estado:** fase 2. Funcionan la conexión, la pestaña **Música** (ahora suena, controles, micrófono, salida de audio y mezclador por app) y la pestaña **Trackpad** (mouse, scroll y teclado).
 
 ## Requisitos
 
@@ -103,6 +103,44 @@ Arriba se ven:
 
 Si se pierde la conexión, el panel se reconecta solo.
 
+## Música y audio
+
+- **Ahora suena:** sale de las Global System Media Transport Controls de Windows (SMTC). Funciona con Spotify, navegadores y cualquier app que aparezca en el control de medios de Windows.
+  - Los botones ⏮ ⏯ ⏭ usan SMTC. Si la app no responde, se usan las teclas multimedia.
+- **Salida de audio:** se cambia con `pycaw`, a través de la interfaz `IPolicyConfig` de Windows, sin herramientas externas. Se descartaron `svcl.exe` y `AudioDeviceCmdlets`.
+  - Solo se listan las salidas conectadas.
+  - Si pones parte del nombre de tu bocina en `audio.bocina` (por ejemplo `"Hisense"`) y no está conectada, aparece atenuada al final de la lista. Una bocina Bluetooth apagada no se puede elegir: hay que encenderla y conectarla desde Windows.
+- **Mezclador:** muestra el volumen maestro y un deslizador por app. Si una app tiene varias sesiones, como Chrome, se juntan en una sola fila. El botón **M** silencia.
+- **Micrófono:** el botón grande lo silencia o lo activa. El icono de arriba se pone **rojo cuando el micrófono está encendido**.
+
+Nota técnica: `comtypes` (que usa `pycaw`) dejaba el hilo principal en modo STA de COM, y en STA las llamadas async de WinRT (SMTC) nunca terminaban. Por eso `servidor/__init__.py` fija `sys.coinit_flags = 0` (MTA) antes de importar cualquier cosa.
+
+## Trackpad
+
+| Gesto | Acción |
+|---|---|
+| 1 dedo moviendo | mueve el cursor (con aceleración) |
+| toque | clic izquierdo |
+| doble toque | doble clic |
+| doble toque y arrastra | arrastrar (mantiene el botón izquierdo) |
+| toque con 2 dedos | clic derecho |
+| 2 dedos moviendo | scroll |
+
+- Los botones **IZQ** y **DER** se pueden mantener presionados para arrastrar con otro dedo.
+- **Teclado** abre el teclado de Android y una fila de teclas especiales: Esc, Tab, ←↑↓→, ⌫ y Enter.
+  - Ctrl, Alt, Shift y Win se quedan activos para la siguiente tecla. Por ejemplo, Ctrl y luego `c` manda Ctrl+C.
+  - El texto se escribe con eventos Unicode, así que respeta acentos y ñ.
+
+Se ajusta en `config.yaml`, sección `entrada`:
+- `sensibilidad`: velocidad base del cursor.
+- `aceleracion`: 1 = sin aceleración.
+- `scroll_px_por_paso`: cuántos px de dedo equivalen a un paso de la rueda.
+- `scroll_natural`: dirección del scroll.
+
+Si la tablet se desconecta a media arrastrada, el servidor suelta el botón solo.
+
+**Tamaño de pantalla:** Firefox en la Vox escala las páginas 1.6× por su densidad de pantalla. Por eso `index.html` fija `width=1024` en el viewport: el diseño mide exactamente 1024×600 y cada px del diseño es un px real de la pantalla. Al conectarse, el servidor registra en el log el tamaño que reporta la tablet.
+
 ## Seguridad
 
 - El servidor solo escucha en las IP o redes de `servidor.interfaces`, nunca en `0.0.0.0` salvo que lo pongas a propósito.
@@ -123,9 +161,13 @@ servidor/
   config.py        carga y validación de config.yaml
   seguridad.py     token y filtro de IPs
   red.py           IPs locales y en cuáles escuchar
-  despachador.py   acción → función, conexiones activas
+  despachador.py   acción → función, conexiones activas, validación de datos
   servicios/       un módulo por servicio; cada uno define registrar(nucleo)
+    audio.py       volumen, mezclador, salida y micrófono (pycaw)
+    media.py       ahora suena y controles (SMTC)
+    entrada.py     trackpad, scroll y teclado (pynput)
 web/               index.html, css/, js/ (JS plano compatible con Firefox 68)
+  js/pestanas/     una pestaña por archivo (musica.js, trackpad.js)
 tests/
 ```
 
@@ -133,4 +175,29 @@ tests/
 - Primero la tablet manda `auth` con el token y el servidor responde `hola`.
 - Luego la tablet manda `ping` cada 2 s y el servidor responde `pong` con la hora de la PC.
 
-Para agregar una función nueva, crea un módulo en `servidor/servicios/` con su `registrar(nucleo)`. No hace falta tocar el núcleo.
+Para agregar una función nueva, crea un módulo en `servidor/servicios/` con su `registrar(nucleo)`. No hace falta tocar el núcleo. Desde ahí, el servicio puede:
+- registrar acciones (`nucleo.despachador`);
+- agregar tareas periódicas (`nucleo.tareas`);
+- reaccionar cuando una tablet se conecta o se desconecta (`nucleo.al_conectar`, `nucleo.al_desconectar`);
+- agregar rutas HTTP (`nucleo.rutas`).
+
+Para un estado que se consulta cada segundo y se manda solo cuando cambia, usa `Sondeo`, de `servicios/_sondeo.py`.
+
+Acciones de la fase 2:
+
+| Acción | Datos |
+|---|---|
+| `media.play_pausa`, `media.siguiente`, `media.anterior` | — |
+| `audio.volumen` | `volumen` (0–100) |
+| `audio.silencio` | — |
+| `audio.app_volumen` | `id`, `volumen` |
+| `audio.app_silencio` | `id` |
+| `audio.salida` | `id` |
+| `audio.mic` | — |
+| `trackpad.mover`, `trackpad.scroll` | `dx`, `dy` |
+| `trackpad.clic` | `boton`, `veces` |
+| `trackpad.presionar`, `trackpad.soltar` | `boton` |
+| `teclado.texto` | `texto` |
+| `teclado.tecla` | `tecla`, `modificadores` |
+
+El servidor manda `audio.estado` y `media.estado` al conectar y cada vez que cambian (revisa una vez por segundo).
