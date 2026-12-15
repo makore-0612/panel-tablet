@@ -26,6 +26,20 @@ entrada:
   scroll_px_por_paso: 64   # px de dedo por "clic" de rueda; menor = scroll más rápido
   scroll_natural: true     # como en el celular: subes el dedo y el contenido sube
 
+sistema:
+  # Temperatura del CPU: instala LibreHardwareMonitor y activa Options → Remote Web Server (puerto 8085).
+  # "" para no intentarlo.
+  temperatura_url: "http://127.0.0.1:8085/data.json"
+
+vigilante:
+  # Logs que la tablet puede seguir (solo estos: la tablet manda el id, nunca una ruta).
+  logs: []
+  #  - id: entrenamiento
+  #    nombre: "Entrenamiento"
+  #    ruta: "C:/Users/usuario/proyectos/modelo/runs/*.log"   # con comodín: sigue el más reciente
+  #    regex: "epoch (?P<epoch>\\d+).*loss (?P<loss>[\\d.]+)"   # cada grupo es una serie de la gráfica
+  #    aviso_regex: "Training finished"                        # avisa en la tablet cuando aparezca
+
 lanzadores:
   - id: vscode_proyecto
     nombre: "VS Code · Proyecto"

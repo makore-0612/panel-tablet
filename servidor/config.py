@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import ipaddress
+import re
 from pathlib import Path
 import yaml
 from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_validator
@@ -130,6 +131,102 @@ class Snippet(_Seccion):
     texto: str
 
 
+class ConfigSistema(_Seccion):
+    """Sección `sistema` (fase 3)."""
+
+    # data.json del servidor web de LibreHardwareMonitor, para la temperatura del CPU. "" = no usarlo.
+    temperatura_url: str = "http://127.0.0.1:8085/data.json"
+
+
+def _compilar_regex(patron: str | None, grupos_minimos: int) -> str | None:
+    """
+    Revisa que una regex de config.yaml compile y tenga suficientes grupos.
+
+    inputs:
+    ----------
+    patron (str | None): regex, o None si no se usa.
+    grupos_minimos (int): grupos de captura requeridos.
+
+    outputs
+    ----------
+    str | None: el mismo patrón. Lanza ValueError si no sirve.
+    """
+    if patron is None:
+        return None
+    try:
+        compilada = re.compile(patron)
+    except re.error as error:
+        raise ValueError(f"regex inválida: {error}") from error
+    if not grupos_minimos <= compilada.groups <= 6:
+        raise ValueError(f"la regex debe tener entre {grupos_minimos} y 6 grupos de captura (tiene {compilada.groups})")
+    return patron
+
+
+class LogVigilado(_Seccion):
+    """Archivo de log que la tablet puede seguir. La tablet solo manda el `id`."""
+
+    id: str = Field(min_length=1, pattern=r"^[a-z0-9_\-]+$")
+    nombre: str = Field(min_length=1)
+    # Ruta al archivo. Puede llevar comodines (ej. "C:/runs/*.log"): se sigue el más reciente.
+    ruta: str = Field(min_length=1)
+    # Regex con grupos numéricos para graficar (ej. "epoch (?P<epoch>\\d+).*loss (?P<loss>[\\d.]+)").
+    regex: str | None = None
+    # Si una línea nueva coincide con esta regex, la tablet avisa (ej. "Training finished").
+    aviso_regex: str | None = None
+
+    @field_validator("regex")
+    @classmethod
+    def _validar_regex(cls, patron: str | None) -> str | None:
+        """
+        inputs:
+        ----------
+        patron (str | None): regex de métricas.
+
+        outputs
+        ----------
+        str | None: el patrón validado (necesita al menos un grupo).
+        """
+        return _compilar_regex(patron, 1)
+
+    @field_validator("aviso_regex")
+    @classmethod
+    def _validar_aviso(cls, patron: str | None) -> str | None:
+        """
+        inputs:
+        ----------
+        patron (str | None): regex de aviso.
+
+        outputs
+        ----------
+        str | None: el patrón validado.
+        """
+        return _compilar_regex(patron, 0)
+
+
+class ConfigVigilante(_Seccion):
+    """Sección `vigilante` (fase 3)."""
+
+    logs: list[LogVigilado] = Field(default_factory=list)
+
+    @field_validator("logs")
+    @classmethod
+    def _ids_unicos(cls, logs: list[LogVigilado]) -> list[LogVigilado]:
+        """
+        inputs:
+        ----------
+        logs (list[LogVigilado]): logs configurados.
+
+        outputs
+        ----------
+        list[LogVigilado]: la misma lista, si no hay ids repetidos.
+        """
+        ids = [log.id for log in logs]
+        repetidos = {i for i in ids if ids.count(i) > 1}
+        if repetidos:
+            raise ValueError(f"ids repetidos: {', '.join(sorted(repetidos))}")
+        return logs
+
+
 class ConfigClima(_Seccion):
     """Sección `clima` (fase 6)."""
 
@@ -151,6 +248,8 @@ class Config(_Seccion):
     terminal: ConfigTerminal = Field(default_factory=ConfigTerminal)
     audio: ConfigAudio = Field(default_factory=ConfigAudio)
     entrada: ConfigEntrada = Field(default_factory=ConfigEntrada)
+    sistema: ConfigSistema = Field(default_factory=ConfigSistema)
+    vigilante: ConfigVigilante = Field(default_factory=ConfigVigilante)
     lanzadores: list[Comando] = Field(default_factory=list)
     comandos_guardados: list[Comando] = Field(default_factory=list)
     repos_git: list[str] = Field(default_factory=list)

@@ -94,7 +94,71 @@
         </div>
       </div>
     </section>
-    <section class="pestana" id="pestana-sistema"><p class="vacia"><span class="prompt">&gt;</span> sistema <span class="cursor"></span><small>// fase 3</small></p></section>
+    <section class="pestana" id="pestana-sistema">
+      <div class="subpestanas">
+        <button type="button" data-vista="monitor">Monitor</button>
+        <button type="button" data-vista="vigilante">Vigilante</button>
+      </div>
+
+      <div id="s-monitor" class="tarjetas">
+        <div class="tarjeta">
+          <div class="tarjeta-cabecera"><span><span class="prompt">&gt;</span> cpu</span><span class="tarjeta-valor" id="s-cpu-valor">--</span></div>
+          <div class="tarjeta-sub" id="s-cpu-sub"></div>
+          <canvas class="grafica" id="s-cpu-grafica"></canvas>
+          <canvas class="nucleos" id="s-cpu-nucleos"></canvas>
+        </div>
+        <div class="tarjeta">
+          <div class="tarjeta-cabecera"><span><span class="prompt">&gt;</span> ram</span><span class="tarjeta-valor" id="s-ram-valor">--</span></div>
+          <div class="tarjeta-sub" id="s-ram-sub"></div>
+          <canvas class="grafica alta" id="s-ram-grafica"></canvas>
+        </div>
+        <div class="tarjeta">
+          <div class="tarjeta-cabecera"><span><span class="prompt">&gt;</span> gpu</span><span class="tarjeta-valor" id="s-gpu-valor">--</span></div>
+          <div class="tarjeta-sub" id="s-gpu-sub"></div>
+          <canvas class="grafica alta" id="s-gpu-grafica"></canvas>
+        </div>
+        <div class="tarjeta">
+          <div class="tarjeta-cabecera"><span><span class="prompt">&gt;</span> red</span><span class="tarjeta-valor" id="s-red-valor">--</span></div>
+          <div class="tarjeta-sub"><span id="s-red-sub"></span><span class="escala" id="s-red-escala"></span></div>
+          <canvas class="grafica alta" id="s-red-grafica"></canvas>
+        </div>
+        <div class="tarjeta">
+          <div class="tarjeta-cabecera"><span><span class="prompt">&gt;</span> disco</span><span class="tarjeta-valor" id="s-disco-valor">--</span></div>
+          <div class="tarjeta-sub"><span id="s-disco-sub"></span><span class="escala" id="s-disco-escala"></span></div>
+          <canvas class="grafica alta" id="s-disco-grafica"></canvas>
+        </div>
+        <div class="tarjeta">
+          <div class="tarjeta-cabecera"><span><span class="prompt">&gt;</span> temp</span><span class="tarjeta-valor" id="s-temp-valor">--</span></div>
+          <div class="tarjeta-sub" id="s-temp-sub"></div>
+          <canvas class="grafica alta" id="s-temp-grafica"></canvas>
+        </div>
+      </div>
+
+      <div id="s-vigilante" class="vigilante" hidden>
+        <div class="vig-izq">
+          <h2><span class="prompt">&gt;</span> procesos vigilados</h2>
+          <div id="v-vigilados" class="lista-vigilados"></div>
+          <button type="button" id="v-agregar" class="boton-ancho">+ Vigilar proceso</button>
+        </div>
+        <div class="vig-der">
+          <div id="v-logs-botones" class="fila-botones"></div>
+          <div class="log-ruta" id="v-log-ruta"></div>
+          <div id="v-series-botones" class="fila-botones"></div>
+          <canvas class="grafica-log" id="v-log-grafica"></canvas>
+          <div class="log-valor" id="v-log-valor"></div>
+          <pre id="v-log-lineas" class="log-lineas"></pre>
+        </div>
+
+        <div id="v-selector" class="selector-procesos" hidden>
+          <div class="selector-cabecera">
+            <input id="v-filtro" type="text" placeholder="filtrar por nombre (ej. python)" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false">
+            <button type="button" id="v-actualizar">Actualizar</button>
+            <button type="button" id="v-cerrar">Cerrar</button>
+          </div>
+          <div id="v-lista" class="lista-procesos"></div>
+        </div>
+      </div>
+    </section>
     <section class="pestana" id="pestana-trabajo"><p class="vacia"><span class="prompt">&gt;</span> trabajo <span class="cursor"></span><small>// fase 4</small></p></section>
     <section class="pestana" id="pestana-terminal"><p class="vacia"><span class="prompt">&gt;</span> terminal <span class="cursor"></span><small>// fase 5</small></p></section>
     <section class="pestana" id="pestana-mas">
@@ -125,6 +189,12 @@
   </nav>
 
   <div id="aviso" hidden></div>
+  <div id="destello" hidden></div>
+  <div id="alerta" hidden>
+    <div id="alerta-titulo"></div>
+    <div id="alerta-texto"></div>
+    <div class="alerta-pie">// toca para cerrar</div>
+  </div>
 
   <div id="pantalla-token" hidden>
     <form id="formulario-token" autocomplete="off">
@@ -138,8 +208,12 @@
   <script src="js/almacen.js"></script>
   <script src="js/ws.js"></script>
   <script src="js/componentes.js"></script>
+  <script src="js/graficas.js"></script>
   <script src="js/app.js"></script>
+  <script src="js/avisos.js"></script>
   <script src="js/pestanas/musica.js"></script>
   <script src="js/pestanas/trackpad.js"></script>
+  <script src="js/pestanas/sistema.js"></script>
+  <script src="js/pestanas/vigilante.js"></script>
 </body>
 </html>

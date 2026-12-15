@@ -4,7 +4,7 @@ Enlace de una Nyx Vox como panel de control a una computadora de escritorio.
 
 La PC corre un servidor en Python (FastAPI) que hace todo el trabajo. La tablet solo abre una página web en Firefox, en pantalla completa, y manda toques. El plan completo está en [PLAN.md](PLAN.md).
 
-**Estado:** fase 2. Funcionan la conexión, la pestaña **Música** (ahora suena, controles, micrófono, salida de audio y mezclador por app) y la pestaña **Trackpad** (mouse, scroll y teclado).
+**Estado:** fase 3. Funcionan la conexión, la pestaña **Música** (ahora suena, controles, micrófono, salida de audio y mezclador por app), la pestaña **Trackpad** (mouse, scroll y teclado) y la pestaña **Sistema** (métricas con gráficas de 60 s y vigilante de procesos y logs).
 
 ## Requisitos
 
@@ -127,7 +127,7 @@ Nota técnica: `comtypes` (que usa `pycaw`) dejaba el hilo principal en modo STA
 | 2 dedos moviendo | scroll |
 
 - Los botones **IZQ** y **DER** se pueden mantener presionados para arrastrar con otro dedo.
-- **Teclado** abre el teclado de Android y una fila de teclas especiales: Esc, Tab, ←↑↓→, ⌫ y Enter.
+- **Teclado** abre el teclado de Android y una fila de teclas especiales: Esc, Tab, ←↑↓→, Borrar y Enter.
   - Ctrl, Alt, Shift y Win se quedan activos para la siguiente tecla. Por ejemplo, Ctrl y luego `c` manda Ctrl+C.
   - El texto se escribe con eventos Unicode, así que respeta acentos y ñ.
 
@@ -140,6 +140,56 @@ Se ajusta en `config.yaml`, sección `entrada`:
 Si la tablet se desconecta a media arrastrada, el servidor suelta el botón solo.
 
 **Tamaño de pantalla:** Firefox en la Vox escala las páginas 1.6× por su densidad de pantalla. Por eso `index.html` fija `width=1024` en el viewport: el diseño mide exactamente 1024×600 y cada px del diseño es un px real de la pantalla. Al conectarse, el servidor registra en el log el tamaño que reporta la tablet.
+
+## Sistema
+
+La pestaña tiene dos vistas: **Monitor** y **Vigilante**.
+
+### Monitor
+
+Seis tarjetas con el valor actual y una gráfica de los últimos 60 s:
+- **CPU**: total y una barra por hilo.
+- **RAM**.
+- **GPU**: uso, VRAM, ventilador y consumo. Solo NVIDIA, con `nvidia-ml-py`.
+- **Red**: bajada y subida.
+- **Disco**: lectura, escritura y % usado de cada unidad.
+- **Temp**: GPU y, si está disponible, CPU.
+
+El servidor muestrea cada segundo aunque no haya tablet conectada. Así, al abrir la pestaña ya hay historial.
+
+**Temperatura del CPU (opcional).** Windows no la da sin un programa aparte. Para verla:
+1. Instala [LibreHardwareMonitor](https://github.com/LibreHardwareMonitor/LibreHardwareMonitor) y ábrelo.
+2. Activa *Options → Remote Web Server → Run* (puerto 8085).
+3. Déjalo corriendo, de preferencia minimizado y al inicio de Windows.
+
+El panel lee `http://127.0.0.1:8085/data.json`; la URL se cambia en `sistema.temperatura_url`. Sin él, la tarjeta muestra solo la GPU y dice "CPU: sin sensor".
+
+### Vigilante
+
+**Procesos.** *Vigilar proceso* abre la lista de procesos, con un filtro por nombre.
+- **Este** vigila ese PID.
+- **Todos** vigila todos los procesos con ese nombre y avisa cuando ya no quede ninguno.
+
+Cuando un proceso vigilado termina, la tablet pita, parpadea en rojo y muestra un cartel. Funciona en cualquier pestaña. El cartel se cierra tocándolo.
+
+El pitido solo suena después de haber tocado la pantalla una vez: Firefox no deja reproducir audio antes.
+
+**Logs.** Se definen en `config.yaml`, sección `vigilante.logs`. La tablet solo puede seguir estos archivos: manda el `id`, nunca una ruta.
+
+```yaml
+vigilante:
+  logs:
+    - id: entrenamiento
+      nombre: "Entrenamiento"
+      ruta: "C:/ruta/a/runs/*.log"                            # con comodín: sigue el más reciente
+      regex: "epoch (?P<epoch>\\d+).*loss (?P<loss>[\\d.]+)"  # cada grupo numérico es una serie
+      aviso_regex: "Training finished"                        # alerta cuando aparezca esa línea
+```
+
+- Se muestran las últimas líneas y una gráfica de la serie que elijas. Con varios grupos, hay un botón por serie.
+- Las barras de progreso tipo tqdm, que reescriben la línea con `\r`, se ven como una sola línea.
+- Si el archivo se trunca o aparece uno más nuevo que coincide con el comodín, el panel cambia solo.
+- `aviso_regex` solo se revisa en líneas nuevas, no en las que ya estaban al arrancar.
 
 ## Seguridad
 
@@ -166,8 +216,12 @@ servidor/
     audio.py       volumen, mezclador, salida y micrófono (pycaw)
     media.py       ahora suena y controles (SMTC)
     entrada.py     trackpad, scroll y teclado (pynput)
+    sistema.py     métricas e historial de 60 s (psutil, pynvml, LibreHardwareMonitor)
+    vigilante.py   procesos vigilados y logs seguidos
 web/               index.html, css/, js/ (JS plano compatible con Firefox 68)
-  js/pestanas/     una pestaña por archivo (musica.js, trackpad.js)
+  js/graficas.js   gráficas en canvas
+  js/avisos.js     pitido, destello y cartel de alerta
+  js/pestanas/     una pestaña por archivo (musica.js, trackpad.js, sistema.js, vigilante.js)
 tests/
 ```
 
@@ -201,3 +255,19 @@ Acciones de la fase 2:
 | `teclado.tecla` | `tecla`, `modificadores` |
 
 El servidor manda `audio.estado` y `media.estado` al conectar y cada vez que cambian (revisa una vez por segundo).
+
+Acciones de la fase 3:
+
+| Acción | Datos | Respuesta |
+|---|---|---|
+| `vigilante.procesos` | `filtro` (opcional) | `vigilante.lista_procesos`, solo a quien pregunta |
+| `vigilante.vigilar` | `pid` o `nombre` | — |
+| `vigilante.quitar` | `id` | — |
+
+Mensajes del servidor en la fase 3:
+- `sistema.historial`: al conectar, con las series de 60 s.
+- `sistema.estado`: cada segundo.
+- `vigilante.estado`: procesos vigilados y logs configurados.
+- `vigilante.log`: el log completo, al conectar.
+- `vigilante.log_nuevo`: solo las líneas y puntos nuevos.
+- `aviso`: `{titulo, texto, alerta}`. Con `alerta: true`, la tablet pita y parpadea.

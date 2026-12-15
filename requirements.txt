@@ -14,6 +14,9 @@ winrt-Windows.Media.Control>=2
 winrt-Windows.Foundation>=2
 winrt-Windows.Storage.Streams>=2
 
+# Fase 3: GPU NVIDIA (si no hay, la tarjeta de GPU sale como no disponible)
+nvidia-ml-py>=12
+
 # Pruebas
 pytest>=8
 httpx2

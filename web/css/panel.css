@@ -378,3 +378,172 @@ button.presionado { background: var(--panel-activo); color: var(--brillo); }
   border-color: var(--acento);
   font-weight: bold;
 }
+
+/* ---------- Sistema ----------
+ * Alto útil: 600 − 36 (franja) − 76 (barra) = 488 px. Con 10 px de relleno y las
+ * subpestañas quedan ~420 px para dos filas de tarjetas, sin scroll.
+ * Los canvas toman su tamaño del CSS (graficas.js lee clientWidth/clientHeight).
+ */
+#pestana-sistema { padding: 10px; overflow: hidden; }
+#pestana-sistema.activa { display: flex; flex-direction: column; }
+
+.subpestanas { flex: 0 0 auto; display: flex; margin-bottom: 8px; }
+.subpestanas button {
+  min-height: 40px;
+  margin-right: 8px;
+  padding: 0 18px;
+  font-size: 15px;
+  color: var(--texto-medio);
+}
+.subpestanas button.activa { color: var(--brillo); border-color: var(--acento); background: var(--panel-activo); }
+
+.tarjetas { flex: 1 1 auto; display: flex; flex-wrap: wrap; align-content: space-between; }
+.tarjetas[hidden] { display: none; }
+.tarjeta {
+  width: 330px;
+  height: 206px;
+  margin-right: 7px;
+  padding: 6px 8px;
+  background: var(--panel);
+  border: 1px solid var(--borde);
+  overflow: hidden;
+}
+.tarjeta:nth-child(3n) { margin-right: 0; }
+.tarjeta-cabecera {
+  display: flex;
+  justify-content: space-between;
+  height: 22px;
+  line-height: 22px;
+  font-size: 14px;
+  color: var(--texto-medio);
+  text-transform: uppercase;
+  letter-spacing: 1px;
+}
+.tarjeta-valor { color: var(--brillo); font-size: 20px; letter-spacing: 0; text-transform: none; }
+.tarjeta-sub {
+  display: flex;
+  justify-content: space-between;
+  height: 18px;
+  line-height: 18px;
+  margin-bottom: 4px;
+  font-size: 13px;
+  color: var(--texto-medio);
+  white-space: nowrap;
+  overflow: hidden;
+}
+.tarjeta-sub .escala { color: var(--texto-tenue); }
+canvas.grafica { display: block; width: 100%; height: 104px; border-bottom: 1px solid var(--borde); }
+canvas.grafica.alta { height: 150px; }
+canvas.nucleos { display: block; width: 100%; height: 40px; margin-top: 6px; }
+
+/* ---------- Vigilante ---------- */
+.vigilante { flex: 1 1 auto; position: relative; display: flex; min-height: 0; }
+.vigilante[hidden] { display: none; }
+.vig-izq { flex: 0 0 300px; width: 300px; margin-right: 12px; display: flex; flex-direction: column; min-height: 0; }
+.vig-der { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; min-height: 0; }
+
+.lista-vigilados { flex: 1 1 auto; overflow-y: auto; min-height: 0; }
+.fila-vigilado {
+  display: flex;
+  align-items: center;
+  margin-bottom: 6px;
+  padding-left: 8px;
+  background: var(--panel);
+  border: 1px solid var(--borde);
+  border-left: 3px solid var(--acento);
+}
+.vigilado-texto { flex: 1 1 auto; min-width: 0; padding: 4px 0; }
+.vigilado-nombre, .vigilado-detalle { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.vigilado-nombre { color: var(--brillo); font-size: 16px; }
+.vigilado-detalle { color: var(--texto-medio); font-size: 13px; }
+.boton-quitar { flex: 0 0 52px; min-height: 52px; padding: 0; border: 0; border-left: 1px solid var(--borde); background: transparent; }
+.boton-ancho { flex: 0 0 auto; width: 100%; min-height: 52px; margin-top: 6px; }
+
+.fila-botones { flex: 0 0 auto; display: flex; flex-wrap: wrap; }
+.boton-chico {
+  min-height: 36px;
+  padding: 0 12px;
+  margin: 0 6px 6px 0;
+  font-size: 13px;
+  text-transform: none;
+  letter-spacing: 0;
+}
+.log-ruta { flex: 0 0 auto; font-size: 12px; color: var(--texto-tenue); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-bottom: 4px; }
+canvas.grafica-log { flex: 0 0 120px; display: block; width: 100%; height: 120px; background: var(--fondo-barra); border: 1px solid var(--borde); }
+.log-valor { flex: 0 0 auto; height: 20px; line-height: 20px; font-size: 14px; color: var(--brillo); }
+.log-lineas {
+  flex: 1 1 auto;
+  min-height: 0;
+  margin: 0;
+  padding: 4px 6px;
+  overflow-y: auto;
+  font-family: var(--mono);
+  font-size: 12px;
+  line-height: 15px;
+  color: var(--texto-medio);
+  background: var(--fondo-barra);
+  border: 1px solid var(--borde);
+  white-space: pre-wrap;
+  word-wrap: break-word;
+  -moz-user-select: text;
+  user-select: text;
+}
+
+/* Selector de procesos: cubre la vista arriba (el teclado de Android tapa abajo). */
+.selector-procesos {
+  position: absolute;
+  top: 0; right: 0; bottom: 0; left: 0;
+  display: flex;
+  flex-direction: column;
+  background: var(--fondo);
+  border: 1px solid var(--acento);
+  padding: 8px;
+  z-index: 3;
+}
+.selector-procesos[hidden] { display: none; }
+.selector-cabecera { flex: 0 0 auto; display: flex; margin-bottom: 8px; }
+.selector-cabecera button { min-height: 48px; margin-left: 8px; font-size: 14px; }
+#v-filtro {
+  flex: 1 1 auto;
+  min-width: 0;
+  height: 48px;
+  padding: 0 10px;
+  font-family: var(--mono);
+  font-size: 18px;
+  color: var(--brillo);
+  background: var(--fondo-barra);
+  border: 1px solid var(--borde);
+  border-radius: 2px;
+}
+#v-filtro:focus { outline: none; border-color: var(--acento); }
+.lista-procesos { flex: 1 1 auto; overflow-y: auto; min-height: 0; }
+.fila-proceso { display: flex; align-items: center; padding: 3px 0; border-bottom: 1px solid var(--borde); }
+.proceso-info { flex: 1 1 auto; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--brillo); font-size: 16px; }
+.proceso-numeros { flex: 0 0 auto; margin: 0 10px; font-size: 13px; color: var(--texto-medio); }
+.fila-proceso button { min-height: 46px; padding: 0 14px; margin-left: 6px; font-size: 13px; }
+
+/* ---------- Alertas del vigilante ---------- */
+#destello {
+  position: fixed;
+  top: 0; right: 0; bottom: 0; left: 0;
+  background: rgba(255, 59, 47, 0.35);
+  pointer-events: none;
+  z-index: 8;
+}
+#destello[hidden] { display: none; }
+#alerta {
+  position: fixed;
+  top: 90px;
+  left: 50%;
+  width: 640px;
+  margin-left: -320px;
+  padding: 18px 20px 12px;
+  background: var(--panel-activo);
+  border: 2px solid var(--acento);
+  color: var(--brillo);
+  z-index: 9;
+}
+#alerta[hidden] { display: none; }
+#alerta-titulo { font-size: 22px; text-transform: uppercase; letter-spacing: 1px; margin-bottom: 8px; }
+#alerta-texto { font-size: 16px; color: var(--texto); white-space: pre-wrap; word-wrap: break-word; }
+.alerta-pie { margin-top: 12px; font-size: 13px; color: var(--texto-tenue); text-align: right; }

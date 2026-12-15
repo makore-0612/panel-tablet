@@ -69,7 +69,9 @@ def test_ws_auth_y_ping(cliente: TestClient) -> None:
         hola = ws.receive_json()
         assert hola["tipo"] == "hola"
         servicios = hola["datos"]["servicios"]
-        assert servicios == {"audio": True, "conexion": True, "entrada": True, "media": True}
+        assert servicios == {
+            "audio": True, "conexion": True, "entrada": True, "media": True, "sistema": True, "vigilante": True,
+        }
         assert isinstance(hola["datos"]["zona"], int)
 
         # Al conectar, cada servicio manda su estado actual.
